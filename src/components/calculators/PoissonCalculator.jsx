@@ -4,6 +4,7 @@ import { Bar } from 'react-chartjs-2';
 import { jStat } from 'jstat';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import { announcePolite } from '../../utils/announce';
+import { MAX_POISSON_VALUE, validPoissonInput, poissonPmf, poissonCdf, poissonAtLeast, formatPoissonNumber, poissonChartValues } from '../../utils/poisson';
 
 // Register Chart.js components
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, Title, Tooltip, Legend);
@@ -26,31 +27,9 @@ const PoissonMath = {
    * P(X = k) = (λ^k * e^(-λ)) / k!
    * Like calculating the odds of exactly k lightning strikes in an hour
    */
-  pmf: (k, lambda) => {
-    if (lambda <= 0 || k < 0) return 0;
-    return jStat.poisson.pdf(k, lambda);
-  },
-
-  /**
-   * Calculate cumulative distribution function
-   * P(X ≤ k) - probability of at most k events
-   * Like asking "what's the chance of 5 or fewer calls?"
-   */
-  cdf: (k, lambda) => {
-    if (lambda <= 0 || k < 0) return 0;
-    return jStat.poisson.cdf(k, lambda);
-  },
-
-  /**
-   * Calculate probability of at least k events
-   * P(X ≥ k) = 1 - P(X ≤ k-1)
-   * Like asking "what's the chance of 5 or more calls?"
-   */
-  atLeast: (k, lambda) => {
-    if (lambda <= 0) return 0;
-    if (k <= 0) return 1;
-    return 1 - jStat.poisson.cdf(k - 1, lambda);
-  },
+  pmf: poissonPmf,
+  cdf: poissonCdf,
+  atLeast: poissonAtLeast,
 
   /**
    * Normal approximation for large lambda
@@ -170,7 +149,7 @@ const ChartManager = {
    */
   generateDistributionData: (lambda, x, probabilityType, showNormalApprox) => {
     // Calculate reasonable x-axis range (like setting map boundaries)
-    const maxX = Math.max(Math.ceil(lambda + 4 * Math.sqrt(lambda)), 20);
+    const { values } = poissonChartValues(lambda, x);
     const labels = [];
     const probabilities = [];
     const normalApprox = [];
@@ -178,7 +157,7 @@ const ChartManager = {
     const borderColors = [];
 
     // Generate data points for each possible outcome
-    for (let k = 0; k <= maxX; k++) {
+    for (const k of values) {
       labels.push(k.toString());
       
       // Calculate exact Poisson probability
@@ -268,10 +247,10 @@ const ChartManager = {
           label: (context) => {
             if (context.dataset.type === 'bar') {
               const prob = context.parsed.y;
-              const percentage = (prob * 100).toFixed(2);
-              return `P(X = ${context.label}) = ${prob.toFixed(4)} (${percentage}%)`;
+              const percentage = formatPoissonNumber(prob * 100);
+              return `P(X = ${context.label}) = ${formatPoissonNumber(prob)} (${percentage}%)`;
             }
-            return `Normal ≈ ${context.parsed.y.toFixed(4)}`;
+            return `Normal ≈ ${formatPoissonNumber(context.parsed.y)}`;
           }
         }
       }
@@ -285,7 +264,7 @@ const ChartManager = {
           font: { size: 14, weight: 'bold' }
         },
         ticks: {
-          callback: (value) => value.toFixed(3)
+          callback: (value) => formatPoissonNumber(value)
         }
       },
       x: {
@@ -314,11 +293,12 @@ const PoissonCalculator = () => {
   const [probabilityType, setProbabilityType] = useState('exact');
   const [showNormalApprox, setShowNormalApprox] = useState(false);
 
-  // Calculate maximum reasonable x value based on lambda
-  const maxX = useMemo(() => 
-    Math.max(Math.ceil(lambda + 4 * Math.sqrt(lambda)), 20),
-    [lambda]
-  );
+  const [lambdaInput, setLambdaInput] = useState('5');
+  const [targetInput, setTargetInput] = useState('5');
+  const validLambda = validPoissonInput(lambdaInput);
+  const validTarget = validPoissonInput(targetInput, true);
+  const validInputs = validLambda && validTarget;
+  const chartStep = poissonChartValues(lambda).step;
 
   // Generate chart data using memoization for performance
   const chartData = useMemo(() => 
@@ -355,6 +335,8 @@ const PoissonCalculator = () => {
   // Handle example selection
   const selectExample = useCallback((example) => {
     setLambda(example.lambda);
+    setLambdaInput(String(example.lambda));
+    setTargetInput(String(Math.floor(example.lambda)));
     setX(Math.floor(example.lambda)); // Set x to expected value
     announcePolite('Loaded example: ' + example.name);
   }, []);
@@ -382,7 +364,7 @@ const PoissonCalculator = () => {
         
         <div className="grid lg:grid-cols-2 gap-6">
           {/* Control Panel */}
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             {/* Parameters Section */}
             <div className="bg-platinum p-4 rounded-lg">
               <h3 className="text-xl font-bold text-darkGrey mb-4 flex items-center">
@@ -391,53 +373,53 @@ const PoissonCalculator = () => {
               </h3>
               
               <div className="space-y-4">
-                {/* Lambda Slider */}
                 <div>
                   <label htmlFor="poisson-lambda" className="flex items-center text-darkGrey font-medium mb-2">
-                    Rate parameter (λ): {lambda.toFixed(1)}
-                    <InfoIcon info="The average number of events per time interval. Like the average calls per hour at a call center." />
+                    Rate parameter (λ)
+                    <InfoIcon info="The average number of events per interval. Decimal averages are supported." />
                   </label>
                   <input
                     id="poisson-lambda"
-                    type="range"
-                    min="0.1"
-                    max="30"
-                    step="0.1"
-                    value={lambda}
-                    onChange={(e) => setLambda(parseFloat(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                    style={{
-                      background: `linear-gradient(to right, #0F766E 0%, #0F766E ${(lambda - 0.1) / 29.9 * 100}%, #e0e0e0 ${(lambda - 0.1) / 29.9 * 100}%, #e0e0e0 100%)`
+                    type="number"
+                    min="0"
+                    max={MAX_POISSON_VALUE}
+                    step="any"
+                    value={lambdaInput}
+                    onChange={(e) => {
+                      setLambdaInput(e.target.value);
+                      if (validPoissonInput(e.target.value)) setLambda(Number(e.target.value));
                     }}
-                    aria-valuetext={lambda + " events per interval"}
+                    aria-invalid={!validLambda}
+                    aria-describedby="poisson-lambda-help"
+                    className="w-full p-2 border border-gray-300 rounded"
                   />
-                  <div className="mt-1 text-xs text-darkGrey opacity-60">
-                    Range: 0.1 to 30 events per interval
-                  </div>
+                  <p id="poisson-lambda-help" className="mt-1 text-xs text-darkGrey">
+                    Enter an average greater than 0 and up to 1,000,000. Decimals are accepted, for example 1250.375.
+                  </p>
+                  {!validLambda && <p role="alert" className="text-sm text-red-700">Enter a positive average no greater than 1,000,000.</p>}
                 </div>
-
-                {/* X Value Slider */}
                 <div>
                   <label htmlFor="poisson-target-value" className="flex items-center text-darkGrey font-medium mb-2">
-                    Target value (x): {x}
-                    <InfoIcon info="The specific number of events you're calculating the probability for. Like 'exactly 5 calls' or 'at most 3 defects'." />
+                    Target value (x)
+                    <InfoIcon info="The number of events. Event counts must be whole numbers; the average can contain decimals." />
                   </label>
                   <input
                     id="poisson-target-value"
-                    type="range"
+                    type="number"
                     min="0"
-                    max={maxX}
-                    value={x}
-                    onChange={(e) => setX(parseInt(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-                    style={{
-                      background: `linear-gradient(to right, #D97706 0%, #D97706 ${x / maxX * 100}%, #e0e0e0 ${x / maxX * 100}%, #e0e0e0 100%)`
+                    max={MAX_POISSON_VALUE}
+                    step="1"
+                    value={targetInput}
+                    onChange={(e) => {
+                      setTargetInput(e.target.value);
+                      if (validPoissonInput(e.target.value, true)) setX(Number(e.target.value));
                     }}
-                    aria-valuetext={x + " events"}
+                    aria-invalid={!validTarget}
+                    aria-describedby="poisson-target-help"
+                    className="w-full p-2 border border-gray-300 rounded"
                   />
-                  <div className="mt-1 text-xs text-darkGrey opacity-60">
-                    Range: 0 to {maxX} events
-                  </div>
+                  <p id="poisson-target-help" className="mt-1 text-xs text-darkGrey">Enter a whole number from 0 to 1,000,000, independent of the chart range.</p>
+                  {!validTarget && <p role="alert" className="text-sm text-red-700">Enter a whole event count from 0 to 1,000,000.</p>}
                 </div>
               </div>
 
@@ -508,7 +490,7 @@ const PoissonCalculator = () => {
             </div>
 
             {/* Results Display */}
-            <div className="bg-accent/20 border-2 border-accent p-4 rounded-lg">
+            {validInputs && <div className="bg-accent/20 border-2 border-accent p-4 rounded-lg">
               <h3 className="text-xl font-bold text-darkGrey mb-3 flex items-center">
                 🎯 Calculation Results
               </h3>
@@ -516,13 +498,14 @@ const PoissonCalculator = () => {
               {/* Main Result */}
               <div className="bg-white p-3 rounded-lg mb-3">
                 <p className="text-2xl font-bold text-center text-darkGrey">
-                  Probability = {probability.toFixed(4)}
+                  Probability = {formatPoissonNumber(probability)}
                 </p>
                 <p className="text-sm text-center text-darkGrey opacity-60 mt-1">
-                  {(probability * 100).toFixed(2)}% chance
+                  {formatPoissonNumber(probability * 100)}% chance
                 </p>
               </div>
 
+              <p className="text-xs text-darkGrey mb-3">Results show up to 12 significant digits. Tiny probabilities use scientific notation. Extremely small probabilities can underflow to 0; values near 1 can round to 1 at machine precision.</p>
               {/* Statistics */}
               <div className="space-y-2 text-darkGrey">
                 <div className="flex justify-between items-center">
@@ -530,36 +513,37 @@ const PoissonCalculator = () => {
                     Mean (μ)
                     <InfoIcon info={formulas.mean} />
                   </span>
-                  <span className="font-mono font-bold">{stats.mean.toFixed(4)}</span>
+                  <span className="font-mono font-bold">{formatPoissonNumber(stats.mean)}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="flex items-center">
                     Variance (σ²)
                     <InfoIcon info={formulas.variance} />
                   </span>
-                  <span className="font-mono font-bold">{stats.variance.toFixed(4)}</span>
+                  <span className="font-mono font-bold">{formatPoissonNumber(stats.variance)}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="flex items-center">
                     Std Dev (σ)
                     <InfoIcon info={formulas.standardDev} />
                   </span>
-                  <span className="font-mono font-bold">{stats.standardDev.toFixed(4)}</span>
+                  <span className="font-mono font-bold">{formatPoissonNumber(stats.standardDev)}</span>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
 
           {/* Visualization Panel */}
-          <div className="bg-platinum p-4 rounded-lg">
+          {validInputs && <div className="min-w-0 bg-platinum p-4 rounded-lg">
             <h3 className="text-xl font-bold text-darkGrey mb-4 flex items-center">
               📈 Distribution Visualization
               <InfoIcon info="Visual representation of the Poisson distribution. Amber bars show your selected probability range." />
             </h3>
             <div className="h-96 bg-white p-2 rounded">
-              {chartData && <div role="img" aria-label="Poisson distribution bar chart showing probability for each number of events"><Bar data={chartData} options={chartOptions} /></div>}
+              {chartData && <div className="relative h-full w-full" role="img" aria-label="Poisson distribution bar chart showing sampled event probabilities"><Bar data={chartData} options={chartOptions} /></div>}
             </div>
             
+            <p className="mt-2 text-xs text-darkGrey">Chart shows the central distribution. {chartStep > 1 ? `One in every ${chartStep} event counts is plotted; bars are individual probabilities, not grouped totals.` : 'Each bar represents one event count.'} Results use the full distribution, including targets outside this view.</p>
             {/* Interpretation Guide */}
             <div className="mt-4 p-3 bg-white rounded-lg text-sm">
               <h4 className="font-bold text-darkGrey mb-2">📖 How to Read This Chart:</h4>
@@ -575,7 +559,7 @@ const PoissonCalculator = () => {
                 <li>• Peak at k = {Math.floor(lambda)} (most likely outcome)</li>
               </ul>
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Examples Section */}

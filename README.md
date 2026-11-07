@@ -41,8 +41,16 @@ npm run preview
 
 `check` runs lint, regression tests, dependency-notice verification, and a production
 build. Tests cover descriptive statistics, relay guards, calculator-context sharing,
-and existence of linked resource PDFs. They are not a complete numeric audit of all
+Poisson probabilities, and existence of linked resource PDFs. They are not a complete numeric audit of all
 calculators, accessibility certification, or legal review.
+
+The Poisson calculator accepts positive decimal averages up to 1,000,000 and whole
+event targets from 0 to 1,000,000. Stable log-space probabilities and direct tail sums
+avoid factorial overflow and cancellation of tiny upper-tail probabilities. Results
+show up to 12 significant digits, using scientific notation for tiny values; browser
+floating-point underflow and rounding near 1 still apply. Charts sample at most 400
+counts in the central region without restricting the calculated probability.
+Run `node scripts/check-poisson-browser.js` for the Poisson browser checks.
 
 Vite serves the frontend only. For AI development, configure a local backend or an
 approved Vercel preview and `VITE_CHAT_API_URL`. Production rejects localhost origins.

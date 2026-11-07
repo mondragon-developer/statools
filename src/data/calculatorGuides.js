@@ -216,8 +216,8 @@ export const CALCULATOR_GUIDES = {
       'Show Normal Approximation checkbox - appears only when lambda is above 10; overlays a normal curve with mean and variance lambda',
     ],
     inputs: [
-      'Rate parameter (lambda) slider - 0.1 to 30 in steps of 0.1 - average events per interval, rescaled to the interval asked (3 per hour means 6 per 2 hours)',
-      'Target value (x) slider - whole number from 0 to the shown maximum (at least 20) - the count in the question',
+      'Rate parameter (lambda) number input - greater than 0 and up to 1,000,000, with decimals - average events per interval, rescaled to the interval asked (3 per hour means 6 per 2 hours)',
+      'Target value (x) number input - whole number from 0 to 1,000,000, independent of the chart range - the count in the question',
     ],
     steps: [
       'Rescale the rate to the interval in the question',
@@ -227,9 +227,9 @@ export const CALCULATOR_GUIDES = {
       'Read Calculation Results; amber bars on the chart are the outcomes included',
     ],
     outputs: [
-      'Probability - decimal (4 places) and percent chance',
+      'Probability - up to 12 significant digits and percent chance; tiny values use scientific notation',
       'Mean (mu), Variance (sigma^2), Std Dev (sigma) - mean and variance both equal lambda; SD is the square root of lambda',
-      'Distribution Visualization - a bar for each k, with the most likely k noted in the chart guide',
+      'Distribution Visualization - central range with at most 400 sampled event counts; the chart explains sampling, and results include the full distribution',
     ],
     mistakes: [
       'Not rescaling lambda to the interval in the question',
