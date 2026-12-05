@@ -297,7 +297,9 @@ const FrequencyDistributionCalculator = () => {
     } else {
       numClasses = parseInt(numberOfClasses) || 5;
       width = parseFloat(classWidth) || Math.ceil(stats.range / numClasses);
-      start = parseFloat(minValue) || Math.floor(stats.min);
+      // A typed minimum of 0 is valid: only fall back to the data's minimum when the field is empty
+      const typedMin = parseFloat(minValue);
+      start = Number.isFinite(typedMin) ? typedMin : Math.floor(stats.min);
     }
 
     // Create class intervals
