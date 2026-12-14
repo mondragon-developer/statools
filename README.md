@@ -5,9 +5,9 @@ Live site: https://statools.mdragonsolutions.com/
 
 ## What is included
 
-Nine calculators: descriptive statistics, frequency distributions, probability,
-normal, binomial, Poisson, one-sample hypothesis tests, two-sample comparisons,
-and correlation/regression. The seven-stage learning journey includes practice,
+Eleven calculators: descriptive statistics, frequency distributions, probability,
+normal, binomial, Poisson, confidence intervals, sample size, one-sample hypothesis
+tests, two-sample comparisons, and correlation/regression. The seven-stage learning journey includes practice,
 local progress, progress transfer codes, and a self-reported completion certificate.
 The resource library includes downloadable guides and quizzes. External tools and
 the separate MDC lesson service are labeled as external resources.
@@ -41,7 +41,7 @@ npm run preview
 
 `check` runs lint, regression tests, dependency-notice verification, and a production
 build. Tests cover descriptive statistics, relay guards, calculator-context sharing,
-Poisson probabilities, and existence of linked resource PDFs. They are not a complete numeric audit of all
+Poisson probabilities, confidence intervals, sample sizes, and existence of linked resource PDFs. They are not a complete numeric audit of all
 calculators, accessibility certification, or legal review.
 
 The Poisson calculator accepts positive decimal averages up to 1,000,000 and whole
@@ -51,6 +51,14 @@ show up to 12 significant digits, using scientific notation for tiny values; bro
 floating-point underflow and rounding near 1 still apply. Charts sample at most 400
 counts in the central region without restricting the calculated probability.
 Run `node scripts/check-poisson-browser.js` for the Poisson browser checks.
+
+The Confidence Interval calculator builds a z interval for a proportion and a z or t
+interval for a mean; the Sample Size calculator solves the same formulas for n and
+always rounds up. Both use exact critical values from jStat rather than rounded table
+values, and the Sample Size calculator says so when a rounded z (such as 2.575 or 2.58
+at 99%) would change the answer. Proportion intervals use the textbook (Wald) formula
+and are cut off at 0 and 1. Run `node scripts/check-estimation-browser.js` for their
+browser checks, which include an axe-core WCAG scan of each state.
 
 Vite serves the frontend only. For AI development, configure a local backend or an
 approved Vercel preview and `VITE_CHAT_API_URL`. Production rejects localhost origins.
@@ -65,6 +73,10 @@ The homepage uses local HTML/CSS rather than external 3D scenes.
 - `src/components/calculators`: calculator UI and charting.
 - `src/utils/descriptiveStatistics.js`: tested descriptive-statistics engine;
   quartiles use inclusive linear interpolation at `(n - 1) * p`.
+- `src/utils/confidenceIntervals.js`, `src/utils/sampleSize.js`: tested estimation
+  engines; `criticalValues.js` wraps jStat and `numberChecks.js` validates input.
+- `src/components/calculators/estimation`: fields, result rows, chart dialog, and
+  styles shared by the Confidence Interval and Sample Size calculators.
 - `src/data/journey`, `src/data/quizzes`: instructional content.
 - `src/components/chat`: optional AI interfaces and sharing control.
 - `api/chat.js`: Vercel relay with origin/input checks, timeout, and emergency switch.

@@ -244,6 +244,122 @@ export const CALCULATOR_GUIDES = {
     ],
   },
 
+  'confidence-interval': {
+    name: 'Confidence Interval Calculator',
+    purpose: 'Builds a confidence interval for one population proportion (z) or one population mean (z when sigma is known, t when it is not), giving the point estimate, critical value, standard error, margin of error, both limits, every step of the arithmetic, and a plain-words reading.',
+    whenToUse: [
+      'Estimating a population proportion from a sample (what share of all voters supports a policy)',
+      'Estimating a population mean from summary statistics (mean, SD, n)',
+      'Seeing how the confidence level or the sample size changes the width of an interval',
+    ],
+    notFor: [
+      'Testing a claim against a target value: use Hypothesis Testing Calculator',
+      'The difference between two groups: use Two-Sample Comparison',
+      'Deciding how many to sample before collecting data: use Sample Size Calculator',
+      'Only raw data: get the mean and SD from Basic Statistics first',
+    ],
+    modes: [
+      'What are you estimating?: A Proportion (z interval) or A Mean (z or t interval); switching resets the inputs',
+      'Confidence Level (%): type a percentage, or press the 90%, 95%, 98%, 99% buttons',
+      'How is your sample given? (Proportion): Number of successes (x) or Sample proportion (p-hat)',
+      'Population Standard Deviation (Mean): Known (sigma) - Use z, or Unknown (s) - Use t',
+    ],
+    inputs: [
+      'Confidence Level (%) - a percentage from 1 to below 100, such as 95 (not 0.95)',
+      'Successes (x) - whole-number count from 0 to n (120 of 200 voters is 120)',
+      'Sample Proportion (p-hat) - decimal 0 to 1 (60% is 0.60)',
+      'Sample Mean (x-bar) - the sample average; it can be negative',
+      'Standard Deviation (sigma or s) - above 0',
+      'Sample Size (n) - whole number, at least 1 (at least 2 when using t)',
+    ],
+    steps: [
+      'Choose what you are estimating',
+      'Set Confidence Level (%)',
+      'Fill in Input Values (Proportion: pick count or proportion; Mean: pick Known or Unknown)',
+      'Click Calculate Interval (again after any change)',
+      'Read Your Interval, Interval Results, The Math, Step by Step, and Conditions Check; Try a Real Scenario loads examples',
+    ],
+    outputs: [
+      'Your Interval - lower < p (or mu) < upper, with an In plain words sentence',
+      'Point Estimate (p-hat or x-bar) - the centre of the interval',
+      'Critical Value (z* or t*) - standard errors to go out on each side; Degrees of Freedom (t only) is n - 1',
+      'Standard Error - typical distance between a sample estimate and the true value',
+      'Margin of Error (E) - critical value times standard error; half the width of the interval',
+      'Lower Limit, Upper Limit, and the Confidence Interval; As Percentages (Proportion only)',
+      'The Math, Step by Step - five steps with the numbers filled in',
+      'Conditions Check - successes and failures at least 10 (Proportion), or n at least 30 (Mean)',
+      'Chart (Interval Visualization) - teal area is the interval, purple lines are the limits, amber triangle is the point estimate',
+    ],
+    mistakes: [
+      'Typing the confidence level as 0.95 instead of 95',
+      'Entering a percent such as 60 in Sample Proportion instead of 0.60',
+      'Choosing Known (sigma) when the SD came from the sample',
+      'Saying there is a 95% chance the true value is inside this interval',
+      'Reading the interval as the range that holds 95% of the data',
+    ],
+    starters: [
+      'How do I use this calculator?',
+      'When do I use z and when do I use t?',
+      'What does 95% confident really mean?',
+    ],
+  },
+
+  'sample-size': {
+    name: 'Sample Size Calculator',
+    purpose: 'Finds the minimum sample size needed to estimate a population proportion or a population mean within a chosen margin of error at a chosen confidence level, always rounded up, with every step of the arithmetic and a chart of margin of error against sample size.',
+    whenToUse: [
+      'Planning a survey or poll: how many people for a margin of error of 3 percentage points',
+      'Planning a study of an average when you have a planning value for the standard deviation',
+      'Seeing how the margin of error or the confidence level changes the sample you need',
+    ],
+    notFor: [
+      'Data already collected and you want the interval: use Confidence Interval Calculator',
+      'Testing a claim: use Hypothesis Testing Calculator',
+      'Sample size for comparing two groups, or for a chosen statistical power',
+    ],
+    modes: [
+      'What will you estimate?: A Proportion or A Mean; switching resets the inputs',
+      'Confidence Level (%): type a percentage, or press the 90%, 95%, 98%, 99% buttons',
+      'Do you have an earlier estimate of the proportion? (Proportion): No - use 0.5, or Yes - I have an estimate',
+    ],
+    inputs: [
+      'Confidence Level (%) - a percentage from 1 to below 100, such as 95 (not 0.95)',
+      'Margin of Error (E) - above 0; for a proportion a decimal below 1 (3 percentage points is 0.03); for a mean, in the units of the data',
+      'Estimated Proportion (p-hat) - decimal strictly between 0 and 1, shown only after choosing Yes',
+      'Standard Deviation (sigma) - above 0; a planning value from a past study, a pilot sample, or range divided by 4',
+    ],
+    steps: [
+      'Choose what you will estimate',
+      'Set Confidence Level (%) and Margin of Error (E)',
+      'Proportion: say whether you have an earlier estimate; Mean: enter Standard Deviation (sigma)',
+      'Click Calculate Sample Size (again after any change)',
+      'Read Required Sample Size, Sample Size Results, What If the Confidence Level Changes?, and The Math, Step by Step; Try a Real Scenario loads examples',
+    ],
+    outputs: [
+      'Required Sample Size - n, the minimum, with an In plain words sentence',
+      'Critical Value (z*) - always z, even for a mean',
+      'Formula Result - the exact value before rounding; Required Sample Size (n) is that value rounded up',
+      'Achieved Margin of Error - the margin of error with that n, slightly under the target because n was rounded up',
+      'Smaller margin note - the n needed for half the margin of error, about four times as many',
+      'Textbook tables round z* note - appears only when a rounded table value such as 2.575 or 2.58 gives a different n',
+      'What If the Confidence Level Changes? - table of required n at 90%, 95%, 99% and your level',
+      'Chart (Sample Size Trade-off) - teal curve is margin of error by sample size, purple dashes are the target E, amber triangle is the required n',
+      'Before You Collect Data - reminders the formula cannot check (random sample, planning values, non-response)',
+    ],
+    mistakes: [
+      'Entering 3 for a margin of error of 3 percentage points instead of 0.03',
+      'Rounding the formula result down or to the nearest whole number instead of up',
+      'Typing the confidence level as 0.95 instead of 95',
+      'Using t instead of z, or expecting the population size to matter',
+      'Expecting an exact match with an answer key that used a rounded z* from a table',
+    ],
+    starters: [
+      'How do I use this calculator?',
+      'Why do I use 0.5 when I have no estimate?',
+      'Why does the sample size always round up?',
+    ],
+  },
+
   'hypothesis-test': {
     name: 'Hypothesis Testing Calculator',
     purpose: 'Runs a one-sample test for a proportion (z-test) or a mean (z or t) against a claimed value, giving the test statistic, critical value, p-value, decision, and an optional confidence interval.',
@@ -253,6 +369,7 @@ export const CALCULATOR_GUIDES = {
     ],
     notFor: [
       'Comparing two groups: use Two-Sample Comparison',
+      'Only an interval, with no claim to test: use Confidence Interval Calculator',
       'Only raw data: get the mean and SD from Basic Statistics first',
     ],
     modes: [

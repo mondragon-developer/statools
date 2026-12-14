@@ -10,6 +10,7 @@ export const COACH_NODES = {
       { label: 'Find the chance of something happening', next: 'chance' },
       { label: 'See whether a value is unusual', next: 'r-normal' },
       { label: 'Estimate a range for a population value', next: 'estimate' },
+      { label: 'Plan how many people or items to sample', next: 'r-sample-size' },
       { label: 'Test a claim or compare groups', next: 'test' },
       { label: 'Find a relationship or predict an outcome', next: 'r-regression' },
       { label: 'I am not sure - help me choose', next: 'unsure' },
@@ -20,6 +21,7 @@ export const COACH_NODES = {
     options: [
       { label: 'I want to summarize what my data looks like', next: 'describe' },
       { label: 'I want to guess an unknown value for a whole population', next: 'estimate' },
+      { label: 'I have not collected data yet and want to know how much I need', next: 'r-sample-size' },
       { label: 'I want to check whether a claim or difference is real', next: 'test' },
       { label: 'I have pairs of X and Y values and want to predict Y from X', next: 'r-regression' },
       { label: 'I want to know how likely an event is', next: 'chance' },
@@ -150,7 +152,7 @@ export const COACH_NODES = {
   },
   'r-ci-mean': {
     result: {
-      calculator: 'hypothesis-test',
+      calculator: 'confidence-interval',
       reason: 'A confidence interval for a mean gives a range of plausible values for the population average.',
       checklist: ['Sample mean', 'Standard deviation', 'Sample size', 'Confidence level (for example 95%)'],
       interpretation: 'A 95% interval comes from a method that captures the true average in about 95% of samples. A wider interval means more uncertainty.',
@@ -160,10 +162,25 @@ export const COACH_NODES = {
   },
   'r-ci-proportion': {
     result: {
-      calculator: 'hypothesis-test',
+      calculator: 'confidence-interval',
       reason: 'A confidence interval for a proportion gives a range of plausible values for the population percentage.',
-      checklist: ['Sample proportion (successes divided by sample size)', 'Sample size', 'Confidence level'],
+      checklist: ['Number of successes (or the sample proportion as a decimal)', 'Sample size', 'Confidence level'],
       interpretation: 'The interval shows the plausible range for the true percentage. Larger samples give narrower intervals.',
+      stage: 5,
+      resource: 'confidence-intervals',
+    },
+  },
+  'r-sample-size': {
+    result: {
+      calculator: 'sample-size',
+      reason: 'Before collecting data, you can work out how large a sample you need so that your estimate lands within a chosen margin of error.',
+      checklist: [
+        'The margin of error you can accept (for a proportion, as a decimal such as 0.03)',
+        'Confidence level (for example 95%)',
+        'For an average: a planning value for the standard deviation',
+        'For a proportion: an earlier estimate if you have one (otherwise the calculator uses 0.5)',
+      ],
+      interpretation: 'The answer is a minimum and is always rounded up. Cutting the margin of error in half needs about four times as many observations.',
       stage: 5,
       resource: 'confidence-intervals',
     },

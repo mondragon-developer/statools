@@ -9,6 +9,8 @@ const CALC_NAMES = {
   'normal': 'Normal Distribution',
   'binomial': 'Binomial Distribution',
   'poisson': 'Poisson Distribution',
+  'confidence-interval': 'Confidence Interval',
+  'sample-size': 'Sample Size',
   'hypothesis-test': 'Hypothesis Test',
   'two-sample': 'Two-Sample Comparison',
   'correlation-regression': 'Correlation & Regression',

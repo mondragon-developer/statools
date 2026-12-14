@@ -30,6 +30,16 @@ export const CALCULATORS = {
     path: '/calculators/normal',
     summary: 'Z-scores, areas under the bell curve, and percentiles.',
   },
+  'confidence-interval': {
+    name: 'Confidence Interval Calculator',
+    path: '/calculators/confidence-interval',
+    summary: 'A range of plausible values for a population proportion or mean, with every step shown.',
+  },
+  'sample-size': {
+    name: 'Sample Size Calculator',
+    path: '/calculators/sample-size',
+    summary: 'How many observations you need to reach a chosen margin of error.',
+  },
   'hypothesis-test': {
     name: 'Hypothesis Test & Confidence Interval Calculator',
     path: '/calculators/hypothesis-test',

@@ -23,7 +23,7 @@ const stage5 = {
     description: 'You can build and read a confidence interval, set up a hypothesis test, and judge whether a model improvement is real, big enough to matter, or just sample variation.',
   },
   coachPrompt: "What are you comparing: one group to a target, two separate groups, or the same items before and after? I'll point you to the right test.",
-  calculators: ['hypothesis-test', 'two-sample'],
+  calculators: ['confidence-interval', 'sample-size', 'hypothesis-test', 'two-sample'],
   resources: ['clt', 'confidence-intervals', 'hypothesis-one', 'hypothesis-two', 'tables'],
   lessons: [
     {
@@ -192,18 +192,18 @@ const stage5 = {
         },
       ],
       mission: {
-        calculator: 'hypothesis-test',
+        calculator: 'confidence-interval',
         task: 'Let the calculator build the 90%, 95%, and 99% confidence intervals for the new chatbot.',
         dataLabel: 'New chatbot on held-out questions',
         data: '348 correct out of 400 questions, so the sample proportion is 0.87',
         steps: [
-          'Open the calculator and keep Test Type as "Proportion Test (Z-test)".',
-          'Enter Sample Proportion 0.87, Hypothesized Proportion 0.85, and Sample Size 400. (The hypothesized value does not change the interval; we will use it in the next lesson.)',
-          'Tick "Include Confidence Interval", set Significance Level to 0.05, and press Calculate Test. The result shows the 95% CI.',
-          'Change Significance Level to 0.10 for a 90% CI, then to 0.01 for a 99% CI.',
+          'Open the calculator and keep "What are you estimating?" as "A Proportion (z interval)".',
+          'Keep "Number of successes (x)" selected, then enter Successes 348 and Sample Size 400. The line under the fields shows the sample proportion, 0.8700.',
+          'Set Confidence Level to 95 and press Calculate Interval. Read the Lower Limit and the Upper Limit.',
+          'Press the 90% button and calculate again, then press the 99% button and calculate again.',
         ],
         lookFor: 'What are the 95% interval limits, and how does the width change at 90% and 99%?',
-        interpretation: 'The 95% CI is about [0.8370, 0.9030]. The confidence level is 1 minus the significance level, so 0.10 gives a narrower 90% interval [0.8423, 0.8977] and 0.01 gives a wider 99% interval [0.8267, 0.9133].',
+        interpretation: 'The 95% CI is about (0.8370, 0.9030). Less confidence gives a narrower 90% interval, (0.8423, 0.8977), and more confidence gives a wider 99% interval, (0.8267, 0.9133).',
       },
       reflection: {
         prompt: 'Explain the 95% confidence interval for the chatbot to a teammate in one sentence, without saying "95% chance".',

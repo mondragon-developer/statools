@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { TrendingUp, BarChart3, Dices, PopsicleIcon, FileQuestionIcon, Circle, ScatterChart, Table2, GitCompare } from 'lucide-react';
+import { TrendingUp, BarChart3, Dices, PopsicleIcon, FileQuestionIcon, Circle, ScatterChart, Table2, GitCompare, Brackets, Users } from 'lucide-react';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 
 const LocalCalculatorsPage = () => {
@@ -41,6 +41,20 @@ const LocalCalculatorsPage = () => {
       description: 'Calculate probabilities for Poisson distributed events',
       icon: <PopsicleIcon size={32} aria-hidden="true" />,
       path: '/calculators/poisson'
+    },
+    {
+      id: 'confidence-interval',
+      title: 'Confidence Interval Calculator',
+      description: 'Estimate a proportion or a mean with a z or t interval, shown step by step',
+      icon: <Brackets size={32} aria-hidden="true" />,
+      path: '/calculators/confidence-interval'
+    },
+    {
+      id: 'sample-size',
+      title: 'Sample Size Calculator',
+      description: 'Find how many observations you need for a chosen margin of error',
+      icon: <Users size={32} aria-hidden="true" />,
+      path: '/calculators/sample-size'
     },
     {
       id: 'hypothesis',
