@@ -52,6 +52,11 @@ floating-point underflow and rounding near 1 still apply. Charts sample at most 
 counts in the central region without restricting the calculated probability.
 Run `node scripts/check-poisson-browser.js` for the Poisson browser checks.
 
+The correlation calculator fits a least-squares line over the observed X range.
+Run `node scripts/check-regression-browser.js` to verify that positive and negative
+slopes are visible on desktop and mobile, that the residuals agree with the table,
+and that editing the data clears the old plot.
+
 The Confidence Interval calculator builds a z interval for a proportion and a z or t
 interval for a mean; the Sample Size calculator solves the same formulas for n and
 always rounds up. Both use exact critical values from jStat rather than rounded table
