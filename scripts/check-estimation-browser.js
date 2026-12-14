@@ -5,7 +5,8 @@ import { createServer } from 'vite';
 
 // Browser checks for the Confidence Interval and Sample Size calculators: study-guide
 // answers, validation that points to the field at fault, keyboard use, scenarios, the
-// chart dialog, mobile width, and an axe-core WCAG scan of each state.
+// chart dialog, extreme inputs, phone widths down to 320 px, and an axe-core WCAG scan
+// of each state.
 
 const baseUrl = process.argv[2] || 'http://127.0.0.1:5181';
 const server = process.argv[2] ? null : await createServer({ server: { host: '127.0.0.1', port: 5181, strictPort: true, hmr: false } });
@@ -52,13 +53,17 @@ try {
     });
     assert.deepEqual(violations, [], `axe violations (${state})`);
   }
+  // 390 px is a common phone; 320 px is the width WCAG 1.4.10 (Reflow) asks for.
   async function noHorizontalOverflow() {
-    await page.setViewport({ width: 390, height: 844 });
-    await page.waitForFunction(() => document.querySelector('main canvas').getBoundingClientRect().width < 390);
-    const overflow = await page.evaluate(() => [...document.querySelectorAll('main *')]
-      .filter(el => el.getBoundingClientRect().right > window.innerWidth)
-      .map(el => `${el.tagName}.${el.className}: ${el.getBoundingClientRect().right}`).slice(0, 10));
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), JSON.stringify(overflow));
+    for (const width of [390, 320]) {
+      await page.setViewport({ width, height: 844 });
+      // The chart resizes a moment after the viewport does, so wait for it to settle.
+      await page.waitForFunction(() => document.querySelector('main canvas').getBoundingClientRect().right <= window.innerWidth);
+      const overflow = await page.evaluate(() => [...document.querySelectorAll('main *')]
+        .filter(el => el.getBoundingClientRect().right > window.innerWidth)
+        .map(el => `${el.tagName}.${el.className}: ${el.getBoundingClientRect().right}`).slice(0, 10));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px: ${JSON.stringify(overflow)}`);
+    }
     await page.setViewport({ width: 1280, height: 1000 });
   }
 
@@ -123,6 +128,7 @@ try {
     ['#ci-sampleSize', '12.5', /Sample size must be a whole number/],
     ['#ci-confidenceLevel', '0.95', /type 95, not 0\.95/],
     ['#ci-confidenceLevel', '100', /Confidence level must be greater than 0% and less than 100%/],
+    ['#ci-confidenceLevel', '99.99999', /Confidence level must be 99\.9999% or lower/],
   ]) {
     const previous = await page.$eval(selector, input => input.value);
     await setInput(selector, value);
@@ -147,6 +153,33 @@ try {
   await page.waitForFunction(() => document.querySelector('#ci-successes').getAttribute('aria-invalid') === 'true');
   assert.match(await errorText('#ci-error'), /Successes cannot be larger than the sample size/);
 
+  // Switching how the sample is given removes the message about the field that left,
+  // and carries the sample over: 150 of 200 becomes 0.75, and 0.6 of 200 becomes 120.
+  await choose('inputStyle', 'proportion');
+  await page.waitForSelector('#ci-proportion');
+  assert.equal(await errorText('#ci-error'), '');
+  await choose('inputStyle', 'count');
+  await page.waitForSelector('#ci-successes');
+  await setInput('#ci-successes', '150');
+  await choose('inputStyle', 'proportion');
+  await page.waitForSelector('#ci-proportion');
+  assert.equal(await page.$eval('#ci-proportion', input => input.value), '0.75');
+  await setInput('#ci-proportion', '0.6');
+  await choose('inputStyle', 'count');
+  await page.waitForSelector('#ci-successes');
+  assert.equal(await page.$eval('#ci-successes', input => input.value), '120');
+
+  // A rounded proportion just under the minimum is not printed as "10 ≥ 10".
+  await choose('inputStyle', 'proportion');
+  await page.waitForSelector('#ci-proportion');
+  await setInput('#ci-proportion', '0.111');
+  await setInput('#ci-sampleSize', '90');
+  await pressButton('Calculate Interval');
+  await page.waitForFunction(() => document.querySelector('main').innerText.includes('np̂ = 9.99'));
+  assert.match(await mainText(), /Not met:\s+Successes np̂ = 9\.99 ≥ 10/);
+  await choose('inputStyle', 'count');
+  await page.waitForSelector('#ci-successes');
+
   // A small sample is flagged, and its limit is kept inside 0 to 1.
   await setInput('#ci-successes', '1');
   await setInput('#ci-sampleSize', '20');
@@ -156,11 +189,31 @@ try {
   assert.match(await mainText(), /Not met:\s+Successes np̂ = 1 ≥ 10/);
   assert.match(await mainText(), /One or more conditions fail/);
 
-  // Every member the same: nothing to draw, and no crash.
+  // Every member the same: nothing to draw, no chart buttons, and the result is not
+  // presented as a real interval.
   await setInput('#ci-successes', '20');
   await pressButton('Calculate Interval');
   await page.waitForFunction(() => document.querySelector('main').innerText.includes('There is no curve to draw'));
   assert.equal(await page.$('main canvas'), null);
+  assert.match(await mainText(), /No Usable Interval/);
+  assert.match(await mainText(), /That does not mean the population proportion is exactly 1\.0000/);
+  assert.doesNotMatch(await mainText(), /We are 95% confident/);
+  assert.doesNotMatch(await mainText(), /View Larger Chart|Download PNG/);
+  assert.match(await mainText(), /Copy Results/);
+  await scan('confidence interval, sample with no spread');
+
+  // A very large sample: t* stays just above z* (a library error used to shrink it).
+  await page.select('#ci-parameter', 'mean');
+  await page.waitForSelector('#ci-mean');
+  await setInput('#ci-mean', '320000');
+  await setInput('#ci-standardDeviation', '45000');
+  await setInput('#ci-sampleSize', '1000000000');
+  await setInput('#ci-confidenceLevel', '99');
+  await pressButton('Calculate Interval');
+  await page.waitForSelector('main canvas');
+  assert.equal(await resultValue('Critical Value (t*)'), '2.5758');
+  // Six-digit means are the widest rows: they must still fit a 320 px screen.
+  await noHorizontalOverflow();
 
   // Scenarios fill the form; the dialog traps focus and Escape returns it.
   await pressButton('Exam Scores');
@@ -224,7 +277,28 @@ try {
   assert.equal(await resultValue('Formula Result'), '96.0365');
   const table = await page.$$eval('main table tbody tr', rows => rows.map(row => [...row.cells].map(cell => cell.textContent.trim())));
   assert.deepEqual(table, [['90%', '1.6449', '68'], ['95% (yours)', '1.9600', '97'], ['99%', '2.5758', '166']]);
+  assert.match(await mainText(), /Round up[^\n]*\n\s*n = 97/);
   await scan('sample size, mean result');
+
+  // A tiny sample: halving the margin does not need "four times as many", so it is not claimed.
+  await setInput('#ss-standardDeviation', '1');
+  await setInput('#ss-marginOfError', '5');
+  await pressButton('Calculate Sample Size');
+  await page.waitForFunction(() => document.querySelector('main').innerText.includes('cutting E in half to 2.5'));
+  assert.equal(await resultValue('Required Sample Size (n)'), '1');
+  assert.doesNotMatch(await mainText(), /about four times as many\./);
+
+  // Extreme inputs: the answer is never below the formula result, and a "what if" that
+  // cannot be calculated is left out instead of blanking the page.
+  await setInput('#ss-standardDeviation', '40');
+  await setInput('#ss-marginOfError', '0.000001');
+  await pressButton('Calculate Sample Size');
+  await page.waitForFunction(() => document.querySelector('main').innerText.includes('6,146,334,113,110,604'));
+  assert.equal(await resultValue('Required Sample Size (n)'), '6,146,334,113,110,604');
+  assert.doesNotMatch(await mainText(), /cutting E in half/);
+  assert.deepEqual(await page.$$eval('main table tbody tr', rows => rows.map(row => row.cells[0].textContent.trim())), ['90%', '95% (yours)']);
+  await setInput('#ss-standardDeviation', '10');
+  await setInput('#ss-marginOfError', '2');
 
   for (const [selector, value, message] of [
     ['#ss-marginOfError', '0', /Margin of error must be greater than 0/],
@@ -248,6 +322,17 @@ try {
   await page.waitForFunction(() => document.querySelector('#ss-marginOfError').getAttribute('aria-invalid') === 'true');
   assert.match(await errorText('#ss-error'), /For 3 percentage points, enter 0\.03/);
   await scan('sample size, error shown');
+
+  // Choosing "No - use 0.5" removes a message about the estimate field, which is gone.
+  await setInput('#ss-marginOfError', '0.03');
+  await choose('hasEstimate', 'yes');
+  await page.waitForSelector('#ss-estimatedProportion');
+  await setInput('#ss-estimatedProportion', '1.5');
+  await pressButton('Calculate Sample Size');
+  await page.waitForFunction(() => document.querySelector('#ss-estimatedProportion').getAttribute('aria-invalid') === 'true');
+  await choose('hasEstimate', 'no');
+  await page.waitForFunction(() => !document.querySelector('#ss-estimatedProportion'));
+  assert.equal(await errorText('#ss-error'), '');
 
   await pressButton('Defect Rate');
   assert.equal(await page.$eval('#ss-estimatedProportion', input => input.value), '0.10');
@@ -273,7 +358,7 @@ try {
   assert.equal(await page.$eval('nav[aria-label="Breadcrumb"] [aria-current="page"]', item => item.textContent), 'Sample Size');
 
   assert.deepEqual(errors, []);
-  console.log('Estimation browser checks passed: study-guide answers, z and t intervals, sample sizes, validation and focus, scenarios, chart dialog, mobile width, and axe WCAG scans.');
+  console.log('Estimation browser checks passed: study-guide answers, z and t intervals, sample sizes, validation and focus, scenarios, chart dialog, extreme inputs, widths down to 320 px, and axe WCAG scans.');
 } finally {
   await browser?.close();
   await server?.close();

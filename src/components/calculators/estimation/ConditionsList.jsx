@@ -11,9 +11,9 @@ const STATUS = {
  * or null (a note: the calculator cannot check it). The status is also given in words, because an
  * icon alone is not read out by a screen reader.
  */
-const ConditionsList = ({ title = '✅ Conditions Check', conditions, warning }) => (
+const ConditionsList = ({ icon = '✅', title = 'Conditions Check', conditions, warning }) => (
   <div className="bg-white border-2 border-darkGrey/20 p-4 rounded-lg text-sm text-darkGrey">
-    <h3 className="text-lg font-bold text-darkGrey mb-2">{title}</h3>
+    <h3 className="text-lg font-bold text-darkGrey mb-2"><span aria-hidden="true">{icon} </span>{title}</h3>
     <ul className="space-y-1">
       {conditions.map((condition) => {
         const status = STATUS[String(condition.pass)];

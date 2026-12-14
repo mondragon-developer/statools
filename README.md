@@ -57,8 +57,12 @@ interval for a mean; the Sample Size calculator solves the same formulas for n a
 always rounds up. Both use exact critical values from jStat rather than rounded table
 values, and the Sample Size calculator says so when a rounded z (such as 2.575 or 2.58
 at 99%) would change the answer. Proportion intervals use the textbook (Wald) formula
-and are cut off at 0 and 1. Run `node scripts/check-estimation-browser.js` for their
-browser checks, which include an axe-core WCAG scan of each state.
+and are cut off at 0 and 1; a sample that is all successes or all failures is reported
+as having no usable interval. Confidence levels go up to 99.9999%, and for 10,000 or
+more degrees of freedom t* comes from a series around z*, because jStat's inverse t
+drifts for very large samples. Run `node scripts/check-estimation-browser.js` for their
+browser checks, which include extreme inputs, widths down to 320 px, and an axe-core
+WCAG scan of each state.
 
 Vite serves the frontend only. For AI development, configure a local backend or an
 approved Vercel preview and `VITE_CHAT_API_URL`. Production rejects localhost origins.
@@ -75,8 +79,9 @@ The homepage uses local HTML/CSS rather than external 3D scenes.
   quartiles use inclusive linear interpolation at `(n - 1) * p`.
 - `src/utils/confidenceIntervals.js`, `src/utils/sampleSize.js`: tested estimation
   engines; `criticalValues.js` wraps jStat and `numberChecks.js` validates input.
-- `src/components/calculators/estimation`: fields, result rows, chart dialog, and
-  styles shared by the Confidence Interval and Sample Size calculators.
+- `src/components/calculators/estimation`: fields, result rows, step list, chart dialog,
+  number formatting, and styles shared by the Confidence Interval and Sample Size
+  calculators.
 - `src/data/journey`, `src/data/quizzes`: instructional content.
 - `src/components/chat`: optional AI interfaces and sharing control.
 - `api/chat.js`: Vercel relay with origin/input checks, timeout, and emergency switch.

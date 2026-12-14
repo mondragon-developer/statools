@@ -18,10 +18,12 @@ import ConfidenceLevelField from './estimation/ConfidenceLevelField';
 import NumberField from './estimation/NumberField';
 import ResultRow from './estimation/ResultRow';
 import ConditionsList from './estimation/ConditionsList';
+import StepsList from './estimation/StepsList';
 import ScenarioPicker from './estimation/ScenarioPicker';
 import ChartModal from './estimation/ChartModal';
 import ChartActions from './estimation/ChartActions';
 import { CHART_COLORS, inputClass, primaryButtonClass } from './estimation/styles';
+import { formatLevel, tailAreas } from './estimation/format';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFieldError from '../../hooks/useFieldError';
 import useCopyToClipboard from '../../hooks/useCopyToClipboard';
@@ -50,7 +52,7 @@ const SCENARIOS = [
     confidenceLevel: '95',
     inputs: { marginOfError: '0.03', hasEstimate: 'no', estimatedProportion: '' },
     description: 'A pollster wants a candidate\'s support within 3 percentage points at 95% confidence, with no earlier poll to go on.',
-    expectedOutcome: 'n = 1068. This is why so many national polls interview about 1,000 people.',
+    expectedOutcome: 'n = 1,068. This is why so many national polls interview about 1,000 people.',
   },
   {
     name: 'Defect Rate (earlier estimate)',
@@ -58,7 +60,7 @@ const SCENARIOS = [
     confidenceLevel: '99',
     inputs: { marginOfError: '0.02', hasEstimate: 'yes', estimatedProportion: '0.10' },
     description: 'Past batches had about 10% defects. Estimate the defect rate within 2 percentage points at 99% confidence.',
-    expectedOutcome: 'n = 1493. Using the earlier 10% instead of 0.5 cuts the sample from 4147.',
+    expectedOutcome: 'n = 1,493. Using the earlier 10% instead of 0.5 cuts the sample from 4,147.',
   },
   {
     name: 'Study Time (mean)',
@@ -80,36 +82,52 @@ const SCENARIOS = [
 
 const formatValue = (value) => value.toFixed(4);
 const formatSize = (size) => size.toLocaleString('en-US');
-const formatLevel = (confidenceLevel) => `${Number((confidenceLevel * 100).toFixed(4))}%`;
 const trim = (value) => String(Number(value.toPrecision(10)));
 
 const isProportionResult = (result) => result.parameter === PARAMETERS.PROPORTION;
 
-/** Runs the same problem again with a different confidence level or margin of error. */
-const solveVariation = (result, changes) => (isProportionResult(result)
-  ? proportionSampleSize({
-    marginOfError: result.marginOfError,
-    confidenceLevel: result.confidenceLevel,
-    estimatedProportion: result.proportionUsed,
-    ...changes,
-  })
-  : meanSampleSize({
-    marginOfError: result.marginOfError,
-    confidenceLevel: result.confidenceLevel,
-    standardDeviation: result.standardDeviation,
-    ...changes,
-  }));
+/**
+ * Runs the same problem again with a different confidence level or margin of error.
+ * Returns null when that variation cannot be calculated (a sample too large to count),
+ * so a "what if" line is left out instead of breaking the page.
+ */
+const solveVariation = (result, changes) => {
+  try {
+    return isProportionResult(result)
+      ? proportionSampleSize({
+        marginOfError: result.marginOfError,
+        confidenceLevel: result.confidenceLevel,
+        estimatedProportion: result.proportionUsed,
+        ...changes,
+      })
+      : meanSampleSize({
+        marginOfError: result.marginOfError,
+        confidenceLevel: result.confidenceLevel,
+        standardDeviation: result.standardDeviation,
+        ...changes,
+      });
+  } catch (problem) {
+    if (!(problem instanceof InputError)) throw problem;
+    return null;
+  }
+};
+
+// Halving E multiplies n by about four, except for tiny samples where rounding up dominates.
+const isAboutFourTimes = (smaller, larger) => {
+  const ratio = larger.sampleSize / smaller.sampleSize;
+  return ratio > 3.5 && ratio < 4.5;
+};
 
 /** The arithmetic behind the answer, one line per step, with the numbers filled in. */
 const buildSteps = (result) => {
-  const alpha = 1 - result.confidenceLevel;
+  const { halfAlpha } = tailAreas(result.confidenceLevel);
   const z = formatValue(result.criticalValue);
   const margin = trim(result.marginOfError);
   const p = isProportionResult(result) ? trim(result.proportionUsed) : null;
   return [
     {
       title: 'Critical value',
-      note: `${formatLevel(result.confidenceLevel)} in the middle leaves α/2 = ${Number((alpha / 2).toFixed(4))} in each tail`,
+      note: `${formatLevel(result.confidenceLevel)} in the middle leaves α/2 = ${halfAlpha} in each tail`,
       math: `z* = ${z} (standard normal)`,
     },
     {
@@ -129,7 +147,7 @@ const buildSteps = (result) => {
     {
       title: 'Round up',
       note: 'always up to the next whole number, because rounding down would miss your margin of error',
-      math: `n = ${result.sampleSize}`,
+      math: `n = ${formatSize(result.sampleSize)}`,
     },
   ];
 };
@@ -225,7 +243,7 @@ const SampleSizeCalculator = () => {
   const [inputs, setInputs] = useState(DEFAULT_INPUTS.proportion);
   const [result, setResult] = useState(null);
   const [showChartModal, setShowChartModal] = useState(false);
-  const [copied, copy] = useCopyToClipboard();
+  const [copyStatus, copy] = useCopyToClipboard();
   const fieldError = useFieldError('ss');
   const chartRef = useRef(null);
 
@@ -233,6 +251,12 @@ const SampleSizeCalculator = () => {
   const hasEstimate = inputs.hasEstimate === 'yes';
 
   const handleChange = (e) => setInputs({ ...inputs, [e.target.name]: e.target.value });
+
+  // A new choice may remove the field an error message was about, so the message goes too.
+  const handleChoice = (e) => {
+    handleChange(e);
+    fieldError.clear();
+  };
 
   const reset = () => {
     setResult(null);
@@ -287,7 +311,7 @@ const SampleSizeCalculator = () => {
   const comparison = useMemo(() => {
     if (!result) return [];
     const levels = [...new Set([...COMPARISON_LEVELS, result.confidenceLevel])].sort((a, b) => a - b);
-    return levels.map(level => solveVariation(result, { confidenceLevel: level }));
+    return levels.map(level => solveVariation(result, { confidenceLevel: level })).filter(Boolean);
   }, [result]);
   const halfMargin = useMemo(
     () => (result ? solveVariation(result, { marginOfError: result.marginOfError / 2 }) : null),
@@ -371,7 +395,7 @@ const SampleSizeCalculator = () => {
             <p>
               You want a candidate's support within 3 percentage points (E = 0.03) at 95% confidence, and you have no
               earlier poll. Use p̂ = 0.5 and z* = 1.96: n = 0.5 × 0.5 × (1.96 / 0.03)² ≈ 1067.1. Round up to
-              {' '}<strong>n = 1068</strong>. These values are already loaded below — press Calculate Sample Size and verify!
+              {' '}<strong>n = 1,068</strong>. These values are already loaded below — press Calculate Sample Size and verify!
             </p>
           </div>
         </div>
@@ -422,11 +446,11 @@ const SampleSizeCalculator = () => {
                       </legend>
                       <div className="flex flex-wrap gap-x-4 gap-y-1">
                         <label className="flex items-center">
-                          <input type="radio" name="hasEstimate" value="no" checked={!hasEstimate} onChange={handleChange} className="mr-2" />
+                          <input type="radio" name="hasEstimate" value="no" checked={!hasEstimate} onChange={handleChoice} className="mr-2" />
                           <span className="text-darkGrey">No - use 0.5</span>
                         </label>
                         <label className="flex items-center">
-                          <input type="radio" name="hasEstimate" value="yes" checked={hasEstimate} onChange={handleChange} className="mr-2" />
+                          <input type="radio" name="hasEstimate" value="yes" checked={hasEstimate} onChange={handleChoice} className="mr-2" />
                           <span className="text-darkGrey">Yes - I have an estimate</span>
                         </label>
                       </div>
@@ -489,7 +513,7 @@ const SampleSizeCalculator = () => {
                   <ChartActions
                     onEnlarge={() => setShowChartModal(true)}
                     onCopy={copyResults}
-                    copied={copied}
+                    copyStatus={copyStatus}
                     onDownload={() => downloadChartPng(chartRef.current, `sample-size-${result.parameter}.png`)}
                   />
                 </div>
@@ -531,11 +555,14 @@ const SampleSizeCalculator = () => {
                       info="Slightly smaller than your target, because n was rounded up"
                     />
                   </dl>
+                  {(halfMargin || result.textbookAlternatives.length > 0) && (
                   <div className="mt-3 pt-3 border-t border-accent/50 text-xs text-darkGrey space-y-1">
-                    <p>
-                      <strong>Smaller margin:</strong> cutting E in half to {trim(halfMargin.marginOfError)} would need
-                      n = {formatSize(halfMargin.sampleSize)}, about four times as many.
-                    </p>
+                    {halfMargin && (
+                      <p>
+                        <strong>Smaller margin:</strong> cutting E in half to {trim(halfMargin.marginOfError)} would need
+                        n = {formatSize(halfMargin.sampleSize)}{isAboutFourTimes(result, halfMargin) ? ', about four times as many' : ''}.
+                      </p>
+                    )}
                     {result.textbookAlternatives.length > 0 && (
                       <p>
                         <strong>Textbook tables round z*:</strong>{' '}
@@ -544,6 +571,7 @@ const SampleSizeCalculator = () => {
                       </p>
                     )}
                   </div>
+                  )}
                 </div>
 
                 {/* Other confidence levels */}
@@ -577,20 +605,9 @@ const SampleSizeCalculator = () => {
                   </table>
                 </div>
 
-                {/* The math, step by step */}
-                <div className="bg-white border-2 border-darkGrey/20 p-4 rounded-lg text-sm text-darkGrey">
-                  <h3 className="text-lg font-bold text-darkGrey mb-2"><span aria-hidden="true">🧮 </span>The Math, Step by Step</h3>
-                  <ol className="list-decimal list-inside space-y-2">
-                    {steps.map(step => (
-                      <li key={step.title}>
-                        <strong>{step.title}</strong> — {step.note}:
-                        <p className="font-mono ml-5 break-words">{step.math}</p>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <StepsList steps={steps} />
 
-                <ConditionsList title="📝 Before You Collect Data" conditions={planningNotes(result)} />
+                <ConditionsList icon="📝" title="Before You Collect Data" conditions={planningNotes(result)} />
               </>
             )}
           </div>

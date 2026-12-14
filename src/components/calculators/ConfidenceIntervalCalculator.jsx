@@ -18,10 +18,12 @@ import ConfidenceLevelField from './estimation/ConfidenceLevelField';
 import NumberField from './estimation/NumberField';
 import ResultRow from './estimation/ResultRow';
 import ConditionsList from './estimation/ConditionsList';
+import StepsList from './estimation/StepsList';
 import ScenarioPicker from './estimation/ScenarioPicker';
 import ChartModal from './estimation/ChartModal';
 import ChartActions from './estimation/ChartActions';
 import { CHART_COLORS, inputClass, primaryButtonClass } from './estimation/styles';
+import { formatLevel, tailAreas } from './estimation/format';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFieldError from '../../hooks/useFieldError';
 import useCopyToClipboard from '../../hooks/useCopyToClipboard';
@@ -78,7 +80,6 @@ const SCENARIOS = [
 
 const formatValue = (value) => value.toFixed(4);
 const formatPercent = (value) => `${(value * 100).toFixed(2)}%`;
-const formatLevel = (confidenceLevel) => `${Number((confidenceLevel * 100).toFixed(4))}%`;
 const formatCount = (count) => String(Number(count.toFixed(2)));
 
 /** Symbols and words that depend on what is being estimated. */
@@ -99,7 +100,7 @@ const describe = (result) => {
 /** The arithmetic behind the interval, one line per step, with the numbers filled in. */
 const buildSteps = (result) => {
   const { isProportion, estimateSymbol, criticalSymbol } = describe(result);
-  const alpha = 1 - result.confidenceLevel;
+  const { alpha, halfAlpha } = tailAreas(result.confidenceLevel);
   const sdSymbol = result.distribution === 't' ? 's' : 'σ';
   return [
     {
@@ -111,7 +112,7 @@ const buildSteps = (result) => {
     },
     {
       title: 'Critical value',
-      note: `${formatLevel(result.confidenceLevel)} in the middle leaves α = ${Number(alpha.toFixed(4))}, so α/2 = ${Number((alpha / 2).toFixed(4))} in each tail`,
+      note: `${formatLevel(result.confidenceLevel)} in the middle leaves α = ${alpha}, so α/2 = ${halfAlpha} in each tail`,
       math: `${criticalSymbol} = ${formatValue(result.criticalValue)}${result.degreesOfFreedom ? ` (t-distribution, df = n − 1 = ${result.degreesOfFreedom})` : ' (standard normal)'}`,
     },
     {
@@ -192,6 +193,9 @@ const buildChartOptions = (result, curve) => {
         display: true,
         position: 'bottom',
         labels: { filter: (item) => item.text !== '', usePointStyle: true },
+        // Each legend entry stands for a pair of datasets, so hiding one on click would
+        // leave half of the picture behind. The legend only explains the colours.
+        onClick: () => {},
       },
       tooltip: {
         filter: (item) => item.dataset.label === 'Point estimate',
@@ -226,7 +230,7 @@ const ConfidenceIntervalCalculator = () => {
   const [inputs, setInputs] = useState(DEFAULT_INPUTS.proportion);
   const [result, setResult] = useState(null);
   const [showChartModal, setShowChartModal] = useState(false);
-  const [copied, copy] = useCopyToClipboard();
+  const [copyStatus, copy] = useCopyToClipboard();
   const fieldError = useFieldError('ci');
   const chartRef = useRef(null);
 
@@ -235,6 +239,25 @@ const ConfidenceIntervalCalculator = () => {
   const sigmaKnown = inputs.sigma === 'known';
 
   const handleChange = (e) => setInputs({ ...inputs, [e.target.name]: e.target.value });
+
+  // A new choice may remove the field an error message was about, so the message goes too.
+  const handleChoice = (e) => {
+    handleChange(e);
+    fieldError.clear();
+  };
+
+  // The count and the proportion describe the same sample: switching carries the value over.
+  const handleInputStyleChange = (e) => {
+    const inputStyle = e.target.value;
+    const x = parseNumber(inputs.successes);
+    const pHat = parseNumber(inputs.proportion);
+    const n = parseNumber(inputs.sampleSize);
+    const next = { ...inputs, inputStyle };
+    if (inputStyle === 'proportion' && n > 0 && x >= 0 && x <= n) next.proportion = String(Number((x / n).toFixed(6)));
+    if (inputStyle === 'count' && n > 0 && pHat >= 0 && pHat <= 1) next.successes = String(Math.round(pHat * n));
+    setInputs(next);
+    fieldError.clear();
+  };
 
   // Live preview of p̂ while a count is being typed.
   const samplePreview = isProportion && usesCount && inputs.successes !== '' && Number(inputs.sampleSize) > 0
@@ -280,7 +303,9 @@ const ConfidenceIntervalCalculator = () => {
         });
       setResult({ ...interval, enteredAsCount: isProportion && usesCount });
       fieldError.clear();
-      announcePolite(`${formatLevel(level)} confidence interval: ${formatValue(interval.lower)} to ${formatValue(interval.upper)}.`);
+      announcePolite(interval.degenerate
+        ? `No interval could be estimated: every sample member gave the same answer.`
+        : `${formatLevel(level)} confidence interval: ${formatValue(interval.lower)} to ${formatValue(interval.upper)}.`);
     } catch (problem) {
       if (!(problem instanceof InputError)) throw problem;
       setResult(null);
@@ -298,9 +323,14 @@ const ConfidenceIntervalCalculator = () => {
   const percentRange = result && words.isProportion
     ? `${formatPercent(result.lower)} to ${formatPercent(result.upper)}`
     : '';
-  const interpretation = result
+  const confidentReading = result
     ? `We are ${level} confident that the true ${words.parameterWords} is between ${formatValue(result.lower)} and ${formatValue(result.upper)}${percentRange ? ` (${percentRange})` : ''}.`
     : '';
+  // All successes or all failures: the formula returns a single point, which is not a real interval.
+  const degenerateReading = result?.degenerate
+    ? `Every sample member gave the same answer, so the formula's standard error is 0 and the interval collapses to the single value ${formatValue(result.estimate)}. That does not mean the ${words.parameterWords} is exactly ${formatValue(result.estimate)}: this method cannot measure the uncertainty in a sample like this one. Use a larger sample or an exact method.`
+    : '';
+  const interpretation = degenerateReading || confidentReading;
   const chartSummary = result
     ? `Sampling distribution curve centred on the point estimate ${formatValue(result.estimate)}. The ${level} confidence interval from ${formatValue(result.lower)} to ${formatValue(result.upper)} is shaded.`
     : '';
@@ -404,11 +434,11 @@ const ConfidenceIntervalCalculator = () => {
                     <legend className="block text-darkGrey font-medium mb-2">How is your sample given?</legend>
                     <div className="flex flex-wrap gap-x-4 gap-y-1">
                       <label className="flex items-center">
-                        <input type="radio" name="inputStyle" value="count" checked={usesCount} onChange={handleChange} className="mr-2" />
+                        <input type="radio" name="inputStyle" value="count" checked={usesCount} onChange={handleInputStyleChange} className="mr-2" />
                         <span className="text-darkGrey">Number of successes (x)</span>
                       </label>
                       <label className="flex items-center">
-                        <input type="radio" name="inputStyle" value="proportion" checked={!usesCount} onChange={handleChange} className="mr-2" />
+                        <input type="radio" name="inputStyle" value="proportion" checked={!usesCount} onChange={handleInputStyleChange} className="mr-2" />
                         <span className="text-darkGrey">Sample proportion (p̂)</span>
                       </label>
                     </div>
@@ -465,11 +495,11 @@ const ConfidenceIntervalCalculator = () => {
                     </legend>
                     <div className="flex flex-wrap gap-x-4 gap-y-1">
                       <label className="flex items-center">
-                        <input type="radio" name="sigma" value="known" checked={sigmaKnown} onChange={handleChange} className="mr-2" />
+                        <input type="radio" name="sigma" value="known" checked={sigmaKnown} onChange={handleChoice} className="mr-2" />
                         <span className="text-darkGrey">Known (σ) - Use z</span>
                       </label>
                       <label className="flex items-center">
-                        <input type="radio" name="sigma" value="unknown" checked={!sigmaKnown} onChange={handleChange} className="mr-2" />
+                        <input type="radio" name="sigma" value="unknown" checked={!sigmaKnown} onChange={handleChoice} className="mr-2" />
                         <span className="text-darkGrey">Unknown (s) - Use t</span>
                       </label>
                     </div>
@@ -534,27 +564,37 @@ const ConfidenceIntervalCalculator = () => {
                     </p>
                   )}
                   <ChartActions
+                    hasChart={Boolean(chartData)}
                     onEnlarge={() => setShowChartModal(true)}
                     onCopy={copyResults}
-                    copied={copied}
+                    copyStatus={copyStatus}
                     onDownload={() => downloadChartPng(chartRef.current, `confidence-interval-${result.parameter}.png`)}
                   />
                 </div>
 
                 {/* Plain-language reading */}
-                <div className="p-4 rounded-lg border-2 bg-green-50 border-green-300">
-                  <h3 className="text-xl font-bold text-darkGrey mb-2">Your Interval</h3>
-                  <p className="text-lg font-semibold text-darkGrey font-mono">
-                    {formatValue(result.lower)} {'<'} {words.parameterSymbol} {'<'} {formatValue(result.upper)}
-                  </p>
-                  <p className="text-sm text-darkGrey mt-2">
-                    <strong>In plain words:</strong> {interpretation}
-                  </p>
-                  <p className="text-sm text-darkGrey opacity-80 mt-1">
-                    {level} describes the method: if you repeated the sampling many times, about {level} of the
-                    intervals built this way would capture the true value.
-                  </p>
-                </div>
+                {result.degenerate ? (
+                  <div className="p-4 rounded-lg border-2 bg-red-50 border-red-300">
+                    <h3 className="text-xl font-bold text-darkGrey mb-2">
+                      <span aria-hidden="true">⚠️ </span>No Usable Interval
+                    </h3>
+                    <p className="text-sm text-darkGrey">{interpretation}</p>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-lg border-2 bg-green-50 border-green-300">
+                    <h3 className="text-xl font-bold text-darkGrey mb-2">Your Interval</h3>
+                    <p className="text-lg font-semibold text-darkGrey font-mono">
+                      {formatValue(result.lower)} {'<'} {words.parameterSymbol} {'<'} {formatValue(result.upper)}
+                    </p>
+                    <p className="text-sm text-darkGrey mt-2">
+                      <strong>In plain words:</strong> {interpretation}
+                    </p>
+                    <p className="text-sm text-darkGrey opacity-80 mt-1">
+                      {level} describes the method: if you repeated the sampling many times, about {level} of the
+                      intervals built this way would capture the true value.
+                    </p>
+                  </div>
+                )}
 
                 {/* Interval results */}
                 <div className="bg-accent/20 border-2 border-accent p-4 rounded-lg">
@@ -603,18 +643,7 @@ const ConfidenceIntervalCalculator = () => {
                   </div>
                 </div>
 
-                {/* The math, step by step */}
-                <div className="bg-white border-2 border-darkGrey/20 p-4 rounded-lg text-sm text-darkGrey">
-                  <h3 className="text-lg font-bold text-darkGrey mb-2"><span aria-hidden="true">🧮 </span>The Math, Step by Step</h3>
-                  <ol className="list-decimal list-inside space-y-2">
-                    {steps.map(step => (
-                      <li key={step.title}>
-                        <strong>{step.title}</strong> — {step.note}:
-                        <p className="font-mono ml-5 break-words">{step.math}</p>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <StepsList steps={steps} />
 
                 <ConditionsList
                   conditions={result.conditions}
@@ -632,7 +661,7 @@ const ConfidenceIntervalCalculator = () => {
         />
 
         {/* Enlarged chart modal */}
-        {showChartModal && result && (
+        {showChartModal && chartData && (
           <ChartModal title={`${level} Confidence Interval — ${words.method}`} onClose={() => setShowChartModal(false)}>
             <div className="mb-4 p-4 bg-blue-50 rounded">
               <h4 className="font-semibold text-darkGrey mb-2"><span aria-hidden="true">📊 </span>How to Read This Chart:</h4>
@@ -648,11 +677,9 @@ const ConfidenceIntervalCalculator = () => {
               </div>
             </div>
 
-            {chartData && (
-              <div className="relative h-96 mb-4">
-                <Line data={chartData} options={chartOptions} role="img" aria-label={chartSummary} />
-              </div>
-            )}
+            <div className="relative h-96 mb-4">
+              <Line data={chartData} options={chartOptions} role="img" aria-label={chartSummary} />
+            </div>
 
             <div className="bg-gray-50 p-4 rounded">
               <h4 className="font-semibold text-darkGrey mb-2">Key Numbers:</h4>
