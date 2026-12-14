@@ -23,6 +23,7 @@ const InfoIcon = ({ info }) => {
       onMouseLeave={() => setShowTooltip(false)}
     >
       <button
+        type="button"
         ref={buttonRef}
         onClick={toggle}
         aria-expanded={showTooltip}
@@ -39,6 +40,7 @@ const InfoIcon = ({ info }) => {
           className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-48 p-2 bg-darkGrey text-white text-xs rounded-lg shadow-lg z-10"
         >
           <button
+            type="button"
             onClick={() => { setShowTooltip(false); buttonRef.current?.focus(); }}
             aria-label="Close tooltip"
             className="float-right ml-1 text-white/70 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white rounded"
