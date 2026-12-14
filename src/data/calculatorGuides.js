@@ -482,16 +482,17 @@ export const CALCULATOR_GUIDES = {
       'Show Residual Plot checkbox (in Visualization) - adds a plot of residuals vs X',
     ],
     inputs: [
+      'Variable names (optional) - describe what X and Y measure. Samples fill these in for you.',
       'X Variable (Independent) - explanatory values separated by commas, spaces, or new lines, up to 1000 - the predictor',
       'Y Variable (Dependent) - response values in the same order and the same count as X',
       'Enter X value (under Make Predictions) - an X to plug into the equation',
     ],
     steps: [
       'Enter X and Y in matching order, or click a Sample Datasets card (Study Hours vs Exam Scores, Temperature vs Ice Cream Sales, Price vs Demand, Age vs Reaction Time)',
-      'Check that the two Values counters match',
+      'Review Paired Data row by row. Correct missing or invalid entries in the X and Y lists before calculating.',
       'Click Calculate (Clear empties everything)',
-      'Read Statistical Results and the Regression Equation',
-      'Type an X under Make Predictions and click Predict Y',
+      'Read Statistical Results and the Regression Equation. If you named the variables, look for the equation in those terms below the formula.',
+      'Enter a predictor value under Make Predictions and click the button to predict the response',
       'Optionally tick Show Residual Plot and read the Interpretation Guide',
     ],
     outputs: [

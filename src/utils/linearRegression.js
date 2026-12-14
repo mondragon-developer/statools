@@ -3,7 +3,48 @@ export const MAX_PAIRS = 1000;
 // Keep token positions. Dropping a bad number from either list can shift every pair.
 export function parseSeries(input) {
   if (!input.trim()) return [];
-  return input.trim().split(/\s*,\s*|\s+/).map(value => value === '' ? NaN : Number(value));
+  // A comma followed by a line break is one separator. Empty CSV fields
+  // and blank rows in a pasted column reserve a place in the preview.
+  return input
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]*\n[ \t]*/g, '\n')
+    .replace(/^[ \t]+|[ \t]+$/g, '')
+    .replace(/\n$/, '') // A pasted spreadsheet column may end with a newline.
+    .replace(/,\n/g, ',')
+    .split(/[ \t]*,[ \t]*|\n|[^\S\n]+/)
+    .map(value => value === '' ? null : Number(value));
+}
+
+// Use the same checks for the live preview and the regression calculation.
+export function pairIssue(xs, ys) {
+  const n = Math.max(xs.length, ys.length);
+  if (n > MAX_PAIRS) {
+    return { x: xs.length > MAX_PAIRS, y: ys.length > MAX_PAIRS, message: `Enter no more than ${MAX_PAIRS} pairs.` };
+  }
+  const firstGap = values => {
+    const index = values.findIndex(value => !Number.isFinite(value));
+    return index !== -1 ? index : values.length < n ? values.length : -1;
+  };
+  const xGap = firstGap(xs);
+  const yGap = firstGap(ys);
+  if (xGap !== -1 || yGap !== -1) {
+    const describe = (values, axis, index) => {
+      if (index === -1) return '';
+      if (values[index] == null) return `Missing ${axis} in row ${index + 1}.`;
+      return `Invalid ${axis} in row ${index + 1}.`;
+    };
+    const hint = xs.length !== ys.length
+      ? 'X and Y must have the same number of values.'
+      : 'Enter a finite number in each cell.';
+    const message = [describe(xs, 'X', xGap), describe(ys, 'Y', yGap), hint]
+      .filter(Boolean).join(' ');
+    return { x: xGap !== -1, y: yGap !== -1, message };
+  }
+  if (n < 2) return { x: true, y: true, message: 'Enter at least two complete pairs.' };
+  if (xs.every(x => x === xs[0])) {
+    return { x: true, y: false, message: 'X must have at least two distinct values to fit a regression line.' };
+  }
+  return null;
 }
 
 function mean(values) {
@@ -26,12 +67,8 @@ export function predict(fit, x) {
 
 export function fitRegression(xs, ys) {
   const n = xs.length;
-  if (!n || !ys.length) throw new Error('Please enter data for both X and Y variables.');
-  if (n !== ys.length) throw new Error(`X has ${n} values but Y has ${ys.length} values. Both must have the same number of values.`);
-  if (n < 2 || n > MAX_PAIRS) throw new Error(`Please enter between 2 and ${MAX_PAIRS} data pairs.`);
-  if (!xs.every(Number.isFinite) || !ys.every(Number.isFinite)) {
-    throw new Error('Each X and Y entry must be a finite number. Check for missing or invalid values.');
-  }
+  const issue = pairIssue(xs, ys);
+  if (issue) throw new Error(issue.message);
 
   // Center before computing the cross-products. Subtracting two large raw
   // sums of squares can erase all the variation in closely spaced X values.

@@ -14,7 +14,7 @@ function axis(text) {
   };
 }
 
-export default function RegressionPlot({ result, residual = false }) {
+export default function RegressionPlot({ result, xName, yName, residual = false }) {
   const { points, line } = result;
   const data = useMemo(() => ({
     datasets: [
@@ -45,7 +45,7 @@ export default function RegressionPlot({ result, residual = false }) {
   }), [points, line, residual]);
 
   const options = useMemo(() => {
-    const y = axis(residual ? 'Residuals' : 'Y Variable');
+    const y = axis(residual ? 'Residuals' : yName === 'Y' ? 'Y Variable' : yName);
     if (residual) {
       // Use equal distances above and below zero, including an exact fit.
       const extent = Math.max(...points.map(p => Math.abs(p.residual))) || 1;
@@ -56,7 +56,7 @@ export default function RegressionPlot({ result, residual = false }) {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
-      scales: { x: axis('X Variable'), y },
+      scales: { x: axis(xName === 'X' ? 'X Variable' : xName), y },
       plugins: {
         legend: { labels: { usePointStyle: true, color: '#2A2A2A', padding: 16 } },
         tooltip: {
@@ -64,13 +64,13 @@ export default function RegressionPlot({ result, residual = false }) {
           callbacks: {
             label({ dataIndex }) {
               const p = points[dataIndex];
-              return [`X: ${p.x}`, `Observed Y: ${p.y}`, `Predicted Y: ${format(p.predicted)}`, `Residual: ${format(p.residual)}`];
+              return [`${xName}: ${p.x}`, `Observed ${yName}: ${p.y}`, `Predicted ${yName}: ${format(p.predicted)}`, `Residual: ${format(p.residual)}`];
             },
           },
         },
       },
     };
-  }, [points, residual]);
+  }, [points, residual, xName, yName]);
 
   const title = residual ? 'Residual Plot' : 'Scatter Plot with Regression Line';
   return (
@@ -78,7 +78,7 @@ export default function RegressionPlot({ result, residual = false }) {
       <figcaption className="text-center text-darkGrey font-semibold">{title}</figcaption>
       {/* Chart.js sizes the canvas from its immediate parent. Give each plot its own height. */}
       <div className={residual ? 'relative h-72 sm:h-80' : 'relative h-80 sm:h-96 lg:h-[28rem]'}>
-        <Scatter data={data} options={options} aria-label={title} />
+        <Scatter data={data} options={options} aria-label={`${title}: ${residual ? "residuals" : yName} versus ${xName}`} />
       </div>
     </figure>
   );

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitRegression, parseSeries, predict } from '../src/utils/linearRegression.js';
+import { fitRegression, pairIssue, parseSeries, predict } from '../src/utils/linearRegression.js';
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} should be ${expected}`);
@@ -57,4 +57,30 @@ test('invalid entries cannot silently shift or truncate the plotted pairs', () =
   assert.throws(() => fitRegression([1, 2], [1, 2, 3]), /same number/);
   const large = Array.from({ length: 1001 }, (_, i) => i);
   assert.throws(() => fitRegression(large, large), /1000/);
+});
+
+test('blank rows and CSV cells preserve the indices of subsequent observations', () => {
+  for (const input of ['0, ,2', '0\r\n  \r\n2\r\n', '0\n\n2']) {
+    assert.deepEqual(parseSeries(input), [0, null, 2]);
+  }
+  assert.deepEqual(parseSeries('\n1\n2\n'), [null, 1, 2]);
+  assert.deepEqual(parseSeries('0, 1,\n 2 '), [0, 1, 2]);
+  assert.deepEqual(parseSeries(',1,'), [null, 1, null]);
+  assert.deepEqual(parseSeries('   '), []);
+});
+
+test('live validation identifies the affected field and row before calculation', () => {
+  const xs = [0, 1, 2];
+  assert.equal(pairIssue(xs, [1, 3, 5]), null);
+  const shorter = pairIssue(xs, [1, 3]);
+  assert.equal(shorter.y, true);
+  assert.equal(shorter.x, false);
+  assert.match(shorter.message, /Missing Y in row 3/);
+  const gaps = pairIssue(parseSeries('0,bad,2'), parseSeries(',3,5'));
+  assert.ok(gaps.x && gaps.y);
+  assert.match(gaps.message, /Invalid X in row 2/);
+  assert.match(gaps.message, /Missing Y in row 1/);
+  assert.match(pairIssue([1], [2]).message, /at least two/);
+  assert.match(pairIssue([1, 1], [2, 3]).message, /distinct/);
+  assert.match(pairIssue(xs, Array(1001).fill(0)).message, /1000/);
 });

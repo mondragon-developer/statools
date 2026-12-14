@@ -52,6 +52,50 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 
+  const preview = 'table[aria-labelledby="pairs-title"]';
+  const rows = () => page.$$eval(preview + ' tbody tr', items =>
+    items.map(row => [...row.cells].map(cell => cell.textContent)));
+  const status = () => page.$eval('#corr-error', el => el.textContent);
+  const calculateDisabled = () => page.$eval('button[aria-describedby="corr-error"]', el => el.disabled);
+  const equation = () => page.$eval('main', el => el.innerText);
+  await press('Age vs Reaction Time');
+  assert.equal(await page.$eval('#corr-name-x', el => el.value), 'Age');
+  assert.equal(await page.$eval('#corr-name-y', el => el.value), 'Reaction Time');
+  assert.match(await page.$eval('#corr-input-x', el => el.labels[0].textContent), /Independent.*Age/);
+  const ageRows = await rows();
+  assert.equal(ageRows.length, 10);
+  assert.deepEqual(ageRows[0], ['1', '20', '180']);
+  assert.deepEqual(ageRows.at(-1), ['10', '65', '305']);
+  await calculate();
+  assert.ok((await equation()).includes('ŷ = 110.3030 + 2.7576x'));
+  assert.ok((await equation()).includes('Predicted Reaction Time = 110.3030 + 2.7576 × Age'));
+  await press('Clear');
+  assert.deepEqual(await rows(), []);
+  assert.equal(await status(), '');
+  assert.equal(await calculateDisabled(), true);
+
+  await page.type('#corr-name-x', 'Time');
+  await page.type('#corr-name-y', 'Distance');
+  await page.type('#corr-input-x', '0,1,2');
+  await page.type('#corr-input-y', '1');
+  assert.match(await status(), /same number/);
+  assert.equal(await calculateDisabled(), true);
+  await page.type('#corr-input-y', ',,5');
+  assert.deepEqual(await rows(), [['1', '0', '1'], ['2', '1', 'Missing'], ['3', '2', '5']]);
+  assert.match(await status(), /Missing Y in row 2/);
+  assert.equal(await calculateDisabled(), true);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('3');
+  assert.equal(await calculateDisabled(), false);
+  assert.match(await status(), /3 complete pairs/);
+  await calculate();
+  assert.ok((await equation()).includes('Predicted Distance = 1.0000 + 2.0000 × Time'));
+  await page.type('#corr-name-x', ' (s)');
+  assert.ok((await equation()).includes('Predicted Distance = 1.0000 + 2.0000 × Time (s)'));
+  assert.match(await page.$eval('main figure canvas', el => el.getAttribute('aria-label')), /Distance versus Time/);
+  console.log('Sample and custom names, paired data, validation and equations passed.');
+
   await press('Study Hours vs Exam Scores');
   await calculate();
   await page.click('main input[type="checkbox"]');
@@ -68,6 +112,7 @@ try {
   for (const width of [390, 320]) {
     await page.setViewport({ width, height: 844 });
     await checkSlope(-1);
+    assert.ok(await page.$eval(preview, table => table.scrollWidth <= table.parentElement.clientWidth));
   }
   assert.deepEqual(errors, []);
   console.log('Regression and residual plots passed at 1280, 390 and 320 pixels.');

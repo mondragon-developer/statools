@@ -13,7 +13,8 @@
 
 import React, { useState, useMemo } from "react";
 import RegressionPlot from './RegressionPlot';
-import { MAX_PAIRS, describeCorrelation, fitRegression, parseSeries, predict } from '../../utils/linearRegression';
+import PairedDataInput from './PairedDataInput';
+import { describeCorrelation, fitRegression, pairIssue, parseSeries, predict } from '../../utils/linearRegression';
 import InfoIcon from "./InfoIcon";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { announcePolite } from "../../utils/announce";
@@ -21,34 +22,40 @@ import { announcePolite } from "../../utils/announce";
 // Sample datasets for testing
 const SAMPLE_DATASETS = [
   {
-    name: "Study Hours vs Exam Scores",
+    xName: "Study Hours",
+    yName: "Exam Scores",
     dataX: "2, 4, 5, 6, 8, 10, 12, 15, 18, 20",
     dataY: "65, 75, 78, 82, 88, 92, 95, 98, 99, 100",
   },
   {
-    name: "Temperature vs Ice Cream Sales",
+    xName: "Temperature",
+    yName: "Ice Cream Sales",
     dataX: "65, 70, 75, 80, 85, 90, 95, 100",
     dataY: "120, 180, 240, 310, 400, 520, 650, 800",
   },
   {
-    name: "Price vs Demand",
+    xName: "Price",
+    yName: "Demand",
     dataX: "10, 15, 20, 25, 30, 35, 40, 45",
     dataY: "500, 400, 320, 250, 200, 160, 130, 100",
   },
   {
-    name: "Age vs Reaction Time",
+    xName: "Age",
+    yName: "Reaction Time",
     dataX: "20, 25, 30, 35, 40, 45, 50, 55, 60, 65",
     dataY: "180, 185, 190, 200, 210, 225, 240, 260, 280, 305",
   }
 ].map(sample => {
   const { r } = fitRegression(parseSeries(sample.dataX), parseSeries(sample.dataY));
-  return { ...sample, description: `${describeCorrelation(r)} correlation (r ≈ ${r.toFixed(2)})` };
+  return { ...sample, name: `${sample.xName} vs ${sample.yName}`, description: `${describeCorrelation(r)} correlation (r ≈ ${r.toFixed(2)})` };
 });
 
 const CorrelationRegressionCalculator = () => {
   useDocumentTitle('Correlation & Regression Calculator');
 
   // State management
+  const [nameX, setNameX] = useState("");
+  const [nameY, setNameY] = useState("");
   const [inputX, setInputX] = useState("");
   const [inputY, setInputY] = useState("");
   const [result, setResult] = useState(null);
@@ -59,6 +66,13 @@ const CorrelationRegressionCalculator = () => {
 
   const xs = useMemo(() => parseSeries(inputX), [inputX]);
   const ys = useMemo(() => parseSeries(inputY), [inputY]);
+
+  const hasData = xs.length > 0 || ys.length > 0;
+  const issue = hasData ? pairIssue(xs, ys) : null;
+  const xName = nameX.trim() || 'X';
+  const yName = nameY.trim() || 'Y';
+  const named = Boolean(nameX.trim() || nameY.trim());
+  const coefficients = result && `${result.intercept.toFixed(4)} ${result.slope < 0 ? '−' : '+'} ${Math.abs(result.slope).toFixed(4)}`;
 
   const updateInputs = (x, y) => {
     setInputX(x);
@@ -77,7 +91,7 @@ const CorrelationRegressionCalculator = () => {
       setResult(fit);
       const correlation = fit.r === null ? "Correlation and R-squared are undefined because Y is constant."
         : `Correlation: ${fit.r.toFixed(4)}, ${describeCorrelation(fit.r)}. R-squared: ${(fit.r2 * 100).toFixed(2)}%.`;
-      announcePolite(`${correlation} Regression: y equals ${fit.intercept.toFixed(4)} plus ${fit.slope.toFixed(4)} x.`);
+      announcePolite(`${correlation} Predicted ${yName} equals ${fit.intercept.toFixed(4)} ${fit.slope < 0 ? "minus" : "plus"} ${Math.abs(fit.slope).toFixed(4)} times ${xName}.`);
     } catch (e) {
       setResult(null);
       setError(e.message);
@@ -98,6 +112,8 @@ const CorrelationRegressionCalculator = () => {
 
   const loadSample = (index) => {
     const sample = SAMPLE_DATASETS[index];
+    setNameX(sample.xName);
+    setNameY(sample.yName);
     updateInputs(sample.dataX, sample.dataY);
     announcePolite('Loaded sample: ' + sample.name);
   };
@@ -142,66 +158,30 @@ const CorrelationRegressionCalculator = () => {
             <InfoIcon info="Enter values separated by commas or spaces. Both X and Y must have the same number of values (max 1000 pairs)." />
           </h2>
 
-          <div className="grid md:grid-cols-2 gap-4 mb-4">
-            {/* X Variable Input */}
-            <div>
-              <label htmlFor="corr-input-x" className="block text-darkGrey font-semibold mb-2">
-                X Variable (Independent)
-              </label>
-              <textarea
-                id="corr-input-x"
-                value={inputX}
-                onChange={(e) => updateInputs(e.target.value, inputY)}
-                placeholder="Example: 1, 2, 3, 4, 5 or 1 2 3 4 5"
-                className="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-darkTeal focus:outline-none resize-none"
-                rows="5"
-                aria-invalid={!!error && !result}
-                aria-describedby="corr-error"
-              />
-              <p className="text-xs text-darkGrey/80 mt-1">Enter values separated by commas, spaces, or new lines</p>
-              <div className="text-sm text-darkGrey opacity-70 mt-1">
-                Values: {xs.length} / {MAX_PAIRS}
-              </div>
-            </div>
-
-            {/* Y Variable Input */}
-            <div>
-              <label htmlFor="corr-input-y" className="block text-darkGrey font-semibold mb-2">
-                Y Variable (Dependent)
-              </label>
-              <textarea
-                id="corr-input-y"
-                aria-invalid={!!error && !result}
-                aria-describedby="corr-error"
-                value={inputY}
-                onChange={(e) => updateInputs(inputX, e.target.value)}
-                placeholder="Example: 10, 20, 30, 40, 50 or 10 20 30 40 50"
-                className="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-darkTeal focus:outline-none resize-none"
-                rows="5"
-              />
-              <p className="text-xs text-darkGrey/80 mt-1">Enter values separated by commas, spaces, or new lines</p>
-              <div className="text-sm text-darkGrey opacity-70 mt-1">
-                Values: {ys.length} / {MAX_PAIRS}
-              </div>
-            </div>
-          </div>
+          <PairedDataInput
+            x={{ name: nameX, onName: setNameX, text: inputX, onText: value => updateInputs(value, inputY), values: xs }}
+            y={{ name: nameY, onName: setNameY, text: inputY, onText: value => updateInputs(inputX, value), values: ys }}
+            issue={issue}
+            error={!result && error}
+          />
 
           {/* Action Buttons */}
           <div className="flex flex-wrap gap-3">
             <button
               onClick={calculateStatistics}
-              className="px-6 py-3 bg-darkTeal text-white rounded-lg hover:bg-darkTeal/90 font-semibold transition-all shadow-md hover:shadow-lg"
+              disabled={!hasData || !!issue}
+              aria-describedby="corr-error"
+              className="disabled:cursor-not-allowed disabled:bg-gray-600 disabled:shadow-none px-6 py-3 bg-darkTeal text-white rounded-lg hover:bg-darkTeal/90 font-semibold transition-all shadow-md hover:shadow-lg"
             >
               Calculate
             </button>
             <button
-              onClick={() => updateInputs("", "")}
+              onClick={() => { setNameX(""); setNameY(""); updateInputs("", ""); }}
               className="px-6 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 font-semibold transition-all"
             >
               Clear
             </button>
           </div>
-          <p id="corr-error" className="text-red-700 text-sm mt-2" role="status">{!result && error}</p>
         </div>
 
         {/* Results Section */}
@@ -244,13 +224,13 @@ const CorrelationRegressionCalculator = () => {
 
                 {/* Mean X */}
                 <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-darkGrey opacity-70 mb-1">Mean of X</div>
+                  <div className="text-sm text-darkGrey opacity-70 mb-1">Mean of {xName}</div>
                   <div className="text-2xl font-bold text-darkGrey">{result.meanX.toFixed(4)}</div>
                 </div>
 
                 {/* Mean Y */}
                 <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-darkGrey opacity-70 mb-1">Mean of Y</div>
+                  <div className="text-sm text-darkGrey opacity-70 mb-1">Mean of {yName}</div>
                   <div className="text-2xl font-bold text-darkGrey">{result.meanY.toFixed(4)}</div>
                 </div>
 
@@ -272,11 +252,15 @@ const CorrelationRegressionCalculator = () => {
                 </h3>
                 <div className="text-center">
                   <div className="text-3xl font-bold text-darkGrey mb-2">
-                    ŷ = {result.intercept.toFixed(4)} {result.slope < 0 ? "−" : "+"} {Math.abs(result.slope).toFixed(4)}x
+                    ŷ = {coefficients}x
                   </div>
-                  <div className="text-sm text-darkGrey opacity-80">
-                    where ŷ is the predicted value of Y
-                  </div>
+                  {named ? (
+                    <p className="text-lg font-semibold text-darkTeal">
+                      Predicted {yName} = {coefficients} × {xName}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-darkGrey">ŷ is the predicted value of Y.</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -291,7 +275,7 @@ const CorrelationRegressionCalculator = () => {
               <div className="flex flex-wrap gap-3 items-end">
                 <div className="flex-1 min-w-[200px]">
                   <label htmlFor="corr-prediction-x" className="block text-darkGrey font-semibold mb-2">
-                    Enter X value:
+                    Enter {xName} value:
                   </label>
                   <input
                     id="corr-prediction-x"
@@ -300,7 +284,7 @@ const CorrelationRegressionCalculator = () => {
                     type="number"
                     value={predictionX}
                     onChange={(e) => { setPredictionX(e.target.value); setPredictionY(null); setError(""); }}
-                    placeholder="Enter X value"
+                    placeholder={`Enter ${xName} value`}
                     className="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-darkTeal focus:outline-none"
                   />
                 </div>
@@ -308,7 +292,7 @@ const CorrelationRegressionCalculator = () => {
                   onClick={makePrediction}
                   className="px-6 py-3 bg-darkTeal text-white rounded-lg hover:bg-darkTeal/90 font-semibold transition-all"
                 >
-                  Predict Y
+                  Predict {yName}
                 </button>
               </div>
 
@@ -316,7 +300,7 @@ const CorrelationRegressionCalculator = () => {
               {predictionY !== null && (
                 <div className="mt-4 p-4 bg-accent/20 border-2 border-accent rounded-lg">
                   <div className="text-center">
-                    <div className="text-sm text-darkGrey opacity-80 mb-1">Predicted Y value:</div>
+                    <div className="text-sm text-darkGrey opacity-80 mb-1">Predicted {yName} value:</div>
                     <div className="text-3xl font-bold text-darkGrey">
                       {predictionY.toFixed(4)}
                     </div>
@@ -339,15 +323,15 @@ const CorrelationRegressionCalculator = () => {
                   <span className="text-darkGrey font-semibold">Show Residual Plot</span>
                 </label>
               </div>
-              <RegressionPlot result={result} />
-              {showResiduals && <RegressionPlot result={result} residual />}
+              <RegressionPlot result={result} xName={xName} yName={yName} />
+              {showResiduals && <RegressionPlot result={result} xName={xName} yName={yName} residual />}
               <details className="mt-4 text-sm text-darkGrey">
                 <summary className="cursor-pointer font-semibold text-darkTeal">View observed values, predictions and residuals</summary>
                 <div className="mt-2 max-h-72 overflow-auto" tabIndex={0} role="region" aria-label="Regression data">
                   <table className="w-full text-right tabular-nums">
-                    <caption className="text-left py-2">Residual = observed Y − predicted Y</caption>
+                    <caption className="text-left py-2">Residual = observed {yName} − predicted {yName}</caption>
                     <thead className="sticky top-0 bg-gray-100">
-                      <tr>{['X', 'Observed Y', 'Predicted Y', 'Residual'].map(label => <th className="p-2" scope="col" key={label}>{label}</th>)}</tr>
+                      <tr>{[xName, `Observed ${yName}`, `Predicted ${yName}`, 'Residual'].map((label, index) => <th className="p-2" scope="col" key={index}>{label}</th>)}</tr>
                     </thead>
                     <tbody>
                       {result.points.map((point, i) => (
@@ -387,17 +371,17 @@ const CorrelationRegressionCalculator = () => {
                   <h3 className="font-bold text-darkGrey mb-2">R-Squared (R²)</h3>
                   <p className="text-darkGrey opacity-90 text-sm">
                     {result.r2 === null ? "R² is undefined because Y has no variation."
-                      : `The fitted line explains ${(result.r2 * 100).toFixed(2)}% of the variation in Y in this sample.`}
+                      : `The fitted line explains ${(result.r2 * 100).toFixed(2)}% of the variation in ${yName} in this sample.`}
                   </p>
                 </div>
 
                 <div className="p-4 bg-yellow-50 rounded-lg">
                   <h3 className="font-bold text-darkGrey mb-2">Regression Equation</h3>
                   <p className="text-darkGrey opacity-90 text-sm">
-                    <strong>Slope ({result.slope.toFixed(4)}):</strong> {result.slope === 0 ? 'Predicted Y stays constant.' : `For every 1-unit increase in X, predicted Y ${result.slope > 0 ? 'increases' : 'decreases'} by ${Math.abs(result.slope).toFixed(4)} units.`}
+                    <strong>Slope ({result.slope.toFixed(4)}):</strong> {result.slope === 0 ? `Predicted ${yName} stays constant.` : `For every 1-unit increase in ${xName}, predicted ${yName} ${result.slope > 0 ? 'increases' : 'decreases'} by ${Math.abs(result.slope).toFixed(4)} units.`}
                   </p>
                   <p className="text-darkGrey opacity-90 text-sm mt-2">
-                    <strong>Intercept ({result.intercept.toFixed(4)}):</strong> When X = 0, the predicted Y value is {result.intercept.toFixed(4)}.
+                    <strong>Intercept ({result.intercept.toFixed(4)}):</strong> When {xName} = 0, the predicted {yName} value is {result.intercept.toFixed(4)}.
                   </p>
                 </div>
               </div>
