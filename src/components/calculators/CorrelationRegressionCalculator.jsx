@@ -12,9 +12,10 @@
  */
 
 import React, { useState, useMemo } from "react";
+import RegressionPredictions from './RegressionPredictions';
 import RegressionPlot from './RegressionPlot';
 import PairedDataInput from './PairedDataInput';
-import { describeCorrelation, fitRegression, pairIssue, parseSeries, predict } from '../../utils/linearRegression';
+import { describeCorrelation, fitRegression, pairIssue, parseSeries } from '../../utils/linearRegression';
 import InfoIcon from "./InfoIcon";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 import { announcePolite } from "../../utils/announce";
@@ -60,8 +61,6 @@ const CorrelationRegressionCalculator = () => {
   const [inputY, setInputY] = useState("");
   const [result, setResult] = useState(null);
   const [showResiduals, setShowResiduals] = useState(false);
-  const [predictionX, setPredictionX] = useState("");
-  const [predictionY, setPredictionY] = useState(null);
   const [error, setError] = useState("");
 
   const xs = useMemo(() => parseSeries(inputX), [inputX]);
@@ -78,14 +77,11 @@ const CorrelationRegressionCalculator = () => {
     setInputX(x);
     setInputY(y);
     setResult(null);
-    setPredictionX("");
-    setPredictionY(null);
     setError("");
   };
 
   const calculateStatistics = () => {
     setError("");
-    setPredictionY(null);
     try {
       const fit = fitRegression(xs, ys);
       setResult(fit);
@@ -96,18 +92,6 @@ const CorrelationRegressionCalculator = () => {
       setResult(null);
       setError(e.message);
     }
-  };
-
-  const makePrediction = () => {
-    const x = Number(predictionX);
-    const predicted = predict(result, x);
-    if (!predictionX.trim() || !Number.isFinite(predicted)) {
-      setError("Please enter a valid number for X.");
-      setPredictionY(null);
-      return;
-    }
-    setError("");
-    setPredictionY(predicted);
   };
 
   const loadSample = (index) => {
@@ -162,7 +146,7 @@ const CorrelationRegressionCalculator = () => {
             x={{ name: nameX, onName: setNameX, text: inputX, onText: value => updateInputs(value, inputY), values: xs }}
             y={{ name: nameY, onName: setNameY, text: inputY, onText: value => updateInputs(inputX, value), values: ys }}
             issue={issue}
-            error={!result && error}
+            error={error}
           />
 
           {/* Action Buttons */}
@@ -265,49 +249,7 @@ const CorrelationRegressionCalculator = () => {
               </div>
             </div>
 
-            {/* Prediction Tool */}
-            <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
-              <h2 className="text-xl font-bold text-darkGrey mb-4 flex items-center gap-2">
-                Make Predictions
-                <InfoIcon info="Enter an X value to predict the corresponding Y value using the regression equation" />
-              </h2>
-
-              <div className="flex flex-wrap gap-3 items-end">
-                <div className="flex-1 min-w-[200px]">
-                  <label htmlFor="corr-prediction-x" className="block text-darkGrey font-semibold mb-2">
-                    Enter {xName} value:
-                  </label>
-                  <input
-                    id="corr-prediction-x"
-                    aria-invalid={!!error}
-                    aria-describedby="prediction-error"
-                    type="number"
-                    value={predictionX}
-                    onChange={(e) => { setPredictionX(e.target.value); setPredictionY(null); setError(""); }}
-                    placeholder={`Enter ${xName} value`}
-                    className="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-darkTeal focus:outline-none"
-                  />
-                </div>
-                <button
-                  onClick={makePrediction}
-                  className="px-6 py-3 bg-darkTeal text-white rounded-lg hover:bg-darkTeal/90 font-semibold transition-all"
-                >
-                  Predict {yName}
-                </button>
-              </div>
-
-              <p id="prediction-error" className="text-red-700 text-sm empty:hidden mt-2" role="status">{error}</p>
-              {predictionY !== null && (
-                <div className="mt-4 p-4 bg-accent/20 border-2 border-accent rounded-lg">
-                  <div className="text-center">
-                    <div className="text-sm text-darkGrey opacity-80 mb-1">Predicted {yName} value:</div>
-                    <div className="text-3xl font-bold text-darkGrey">
-                      {predictionY.toFixed(4)}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            <RegressionPredictions fit={result} xName={xName} yName={yName} />
 
             {/* Visualization */}
             <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6 mb-6">

@@ -69,6 +69,36 @@ try {
   await calculate();
   assert.ok((await equation()).includes('ŷ = 110.3030 + 2.7576x'));
   assert.ok((await equation()).includes('Predicted Reaction Time = 110.3030 + 2.7576 × Age'));
+  const historyTable = 'table[aria-labelledby="history-heading"]';
+  const historyRows = () => page.$$eval(historyTable + ' tbody tr', items =>
+    items.map(({ cells }) => [cells[0].innerText, cells[1].innerText,
+      cells[2].querySelector('input').value, cells[3].lastChild.textContent]));
+  const addPrediction = async x => {
+    await page.focus('#corr-prediction-x');
+    await page.keyboard.type(x);
+    await page.keyboard.press('Enter');
+  };
+  await press('Predict Reaction Time');
+  assert.match(await page.$eval('#prediction-error', el => el.textContent), /valid number/);
+  assert.deepEqual(await historyRows(), []);
+  await addPrediction('30');
+  await addPrediction('32');
+  assert.deepEqual(await historyRows(), [
+    ['32', '198.5455', '', 'Waiting for actual value'],
+    ['30', '193.0303', '190', '-3.0303'],
+  ]);
+  await page.type(historyTable + ' input', '200');
+  await addPrediction('35');
+  await calculate();
+  assert.deepEqual(await historyRows(), [
+    ['35', '206.8182', '200', '-6.8182'],
+    ['32', '198.5455', '200', '1.4545'],
+    ['30', '193.0303', '190', '-3.0303'],
+  ]);
+  assert.ok((await equation()).includes('ŷ = 110.3030 + 2.7576x'));
+  await press('Clear history');
+  assert.deepEqual(await historyRows(), []);
+  await addPrediction('20');
   await press('Clear');
   assert.deepEqual(await rows(), []);
   assert.equal(await status(), '');
@@ -91,9 +121,16 @@ try {
   assert.match(await status(), /3 complete pairs/);
   await calculate();
   assert.ok((await equation()).includes('Predicted Distance = 1.0000 + 2.0000 × Time'));
+  assert.deepEqual(await historyRows(), [], 'Previous dataset history should be cleared');
+  await addPrediction('1.5');
+  await page.type(historyTable + ' input', '0');
+  assert.deepEqual(await historyRows(), [['1.5', '4.0000', '0', '-4.0000']]);
   await page.type('#corr-name-x', ' (s)');
   assert.ok((await equation()).includes('Predicted Distance = 1.0000 + 2.0000 × Time (s)'));
   assert.match(await page.$eval('main figure canvas', el => el.getAttribute('aria-label')), /Distance versus Time/);
+  assert.ok(await page.$eval(historyTable, el => el.textContent.includes('Time (s)')));
+  assert.deepEqual(await historyRows(), [['1.5', '4.0000', '0', '-4.0000']]);
+  console.log('Prediction history, editing, signed residuals and dataset changes passed.');
   console.log('Sample and custom names, paired data, validation and equations passed.');
 
   await press('Study Hours vs Exam Scores');
@@ -109,9 +146,11 @@ try {
   await press('Price vs Demand');
   await calculate();
   await checkSlope(-1);
+  await addPrediction('20');
   for (const width of [390, 320]) {
     await page.setViewport({ width, height: 844 });
     await checkSlope(-1);
+    assert.ok(await page.$eval(historyTable, table => table.scrollWidth <= table.parentElement.clientWidth));
     assert.ok(await page.$eval(preview, table => table.scrollWidth <= table.parentElement.clientWidth));
   }
   assert.deepEqual(errors, []);

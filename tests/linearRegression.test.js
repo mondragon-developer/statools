@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitRegression, pairIssue, parseSeries, predict } from '../src/utils/linearRegression.js';
+import { fitRegression, pairIssue, parseSeries, predict, predictionEntry, residualFor } from '../src/utils/linearRegression.js';
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} should be ${expected}`);
@@ -83,4 +83,31 @@ test('live validation identifies the affected field and row before calculation',
   assert.match(pairIssue([1], [2]).message, /at least two/);
   assert.match(pairIssue([1, 1], [2, 3]).message, /distinct/);
   assert.match(pairIssue(xs, Array(1001).fill(0)).message, /1000/);
+});
+
+test('history uses a unique matching observation, including zero, and never guesses between different responses', () => {
+  const fit = fitRegression([1, 1, 2, 2, 3], [0, 0, 7, 8, 10]);
+  assert.equal(predictionEntry(fit, 1).actual, 0);
+  assert.equal(predictionEntry(fit, 2).actual, null);
+  assert.equal(predictionEntry(fit, 2).multiple, true);
+  assert.equal(predictionEntry(fit, 3).actual, 10);
+  assert.equal(predictionEntry(fit, 2.5).actual, null);
+  assert.equal(predictionEntry(fit, 2.5).multiple, false);
+  assert.equal(predictionEntry(fit, NaN), null);
+  assert.equal(predictionEntry(fit, Number.MAX_VALUE), null);
+});
+
+test('history and plots share signed residuals, calculated before rounding', () => {
+  const fit = fitRegression([1, 2, 4], [3, 1, 6]);
+  for (const point of fit.points) {
+    const entry = predictionEntry(fit, point.x);
+    assert.equal(residualFor(entry.actual, entry.predicted, fit.meanY), point.residual);
+  }
+  assert.equal(residualFor(null, 5, fit.meanY), null);
+  assert.equal(residualFor(1e308, 9e307, 0), 1e308 - 9e307);
+  assert.equal(residualFor(0, 5, fit.meanY), -5);
+  assert.equal(residualFor(5, 0, fit.meanY), 5);
+  assert.equal(residualFor(5, 5, fit.meanY), 0);
+  assert.equal(residualFor(0.3, 0.1 + 0.2, fit.meanY), 0);
+  close(residualFor(1.00006, 1.00004, fit.meanY), 0.00002);
 });

@@ -492,7 +492,9 @@ export const CALCULATOR_GUIDES = {
       'Review Paired Data row by row. Correct missing or invalid entries in the X and Y lists before calculating.',
       'Click Calculate (Clear empties everything)',
       'Read Statistical Results and the Regression Equation. If you named the variables, look for the equation in those terms below the formula.',
-      'Enter a predictor value under Make Predictions and click the button to predict the response',
+      'Enter a predictor under Make Predictions and click Predict to add a row to Prediction History.',
+      'If X has a single matching response, the calculator fills in Actual. Otherwise, enter the observed value when you know it. Editing Actual leaves the fitted line unchanged.',
+      'The newest prediction appears first. Changing the dataset or leaving the calculator clears the history.',
       'Optionally tick Show Residual Plot and read the Interpretation Guide',
     ],
     outputs: [
@@ -503,7 +505,8 @@ export const CALCULATOR_GUIDES = {
       'Standard Error - residual standard error, available with at least three pairs',
       'View observed values, predictions and residuals - table in the original input order. Residual = observed Y minus predicted Y',
       'Regression Equation y-hat = a + (b)x - a is the intercept, b the slope',
-      'Predicted Y value; Scatter Plot with Regression Line; Residual Plot',
+      'Prediction History shows X, predicted Y, actual Y and the residual. A positive residual means the prediction was too low.',
+      'Scatter Plot with Regression Line and optional Residual Plot',
     ],
     mistakes: [
       'Swapping X and Y, which changes the equation',

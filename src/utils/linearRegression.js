@@ -65,6 +65,22 @@ export function predict(fit, x) {
   return fit.meanY + fit.slope * (x - fit.meanX);
 }
 
+// A repeated X can represent different observations. Never choose one arbitrarily.
+export function predictionEntry(fit, x) {
+  const predicted = predict(fit, x);
+  if (!Number.isFinite(x) || !Number.isFinite(predicted)) return null;
+  const matches = new Set(fit.points.filter(point => point.x === x).map(point => point.y));
+  const actual = matches.size === 1 ? [...matches][0] : null;
+  return { x, predicted, actual, multiple: matches.size > 1 };
+}
+
+export function residualFor(actual, predicted, meanY) {
+  if (actual == null) return null;
+  // Avoid scaling a perfect-fit residual plot to floating-point noise.
+  const tolerance = Number.EPSILON * Math.abs(actual) + Number.EPSILON * Math.abs(predicted) + Number.EPSILON * Math.abs(meanY);
+  return Math.abs(actual - predicted) <= tolerance ? 0 : actual - predicted;
+}
+
 export function fitRegression(xs, ys) {
   const n = xs.length;
   const issue = pairIssue(xs, ys);
@@ -94,9 +110,7 @@ export function fitRegression(xs, ys) {
   const points = xs.map((x, i) => {
     const y = ys[i];
     const predicted = predict(fit, x);
-    // Avoid scaling a perfect-fit residual plot to floating-point noise.
-    const tolerance = Number.EPSILON * (Math.abs(y) + Math.abs(predicted) + Math.abs(meanY));
-    const residual = Math.abs(y - predicted) <= tolerance ? 0 : y - predicted;
+    const residual = residualFor(y, predicted, meanY);
     return { x, y, predicted, residual };
   });
   const sse = points.reduce((sum, point) => sum + point.residual ** 2, 0);
