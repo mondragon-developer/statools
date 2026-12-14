@@ -85,3 +85,15 @@ test('margin curve falls as the sample grows and passes through the required siz
   const huge = marginCurve(proportionSampleSize({ marginOfError: 0.0001, confidenceLevel: 0.99 }));
   assert.ok(huge.length <= 80 && huge.some(point => point.margin <= 0.0001));
 });
+
+test('very large sample sizes still round up, never down', () => {
+  assert.equal(roundUpSampleSize(1e12 + 0.5), 1e12 + 1);
+  assert.equal(roundUpSampleSize(960364705173.5319), 960364705174);
+  for (const marginOfError of [1e-4, 1e-5, 1e-6, 1e-7]) {
+    const result = proportionSampleSize({ marginOfError, confidenceLevel: 0.95 });
+    assert.ok(result.sampleSize >= result.rawSize, `E = ${marginOfError}: ${result.sampleSize} vs ${result.rawSize}`);
+    assert.ok(result.sampleSize - result.rawSize < 1);
+    assert.ok(result.achievedMargin <= marginOfError);
+  }
+  assert.throws(() => meanSampleSize({ standardDeviation: 30, marginOfError: 1e-7, confidenceLevel: 0.95 }), /too small/);
+});

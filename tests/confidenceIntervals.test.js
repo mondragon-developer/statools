@@ -187,3 +187,57 @@ test('a blank field is not a number, never zero', () => {
   assert.equal(parseNumber('0'), 0);
   assert.equal(parseNumber('-2.5'), -2.5);
 });
+
+test('t critical values stay correct for very large samples', () => {
+  // Reference values from the Student t quantile function (z* plus a small correction).
+  near(tCritical(0.95, 9999), 1.960201, 1e-5);
+  near(tCritical(0.95, 1e4), 1.960201, 1e-5);
+  near(tCritical(0.95, 1e8), zCritical(0.95), 1e-6);
+  near(tCritical(0.99, 1e9), zCritical(0.99), 1e-6);
+  near(tCritical(0.9999, 1e9), zCritical(0.9999), 1e-6);
+  // t* is always a little above z* and shrinks towards it as the sample grows.
+  for (const df of [1e4, 1e6, 1e8]) {
+    assert.ok(tCritical(0.99, df) > zCritical(0.99));
+    assert.ok(tCritical(0.99, df) > tCritical(0.99, df * 10));
+  }
+  const huge = meanInterval({ mean: 50, standardDeviation: 10, sampleSize: 1e9, confidenceLevel: 0.99, sigmaKnown: false });
+  near(huge.criticalValue, 2.575829, 1e-5);
+  assert.ok(intervalCurve(huge).every(point => Number.isFinite(point.density)));
+});
+
+test('confidence levels too close to 100% are rejected instead of giving a meaningless value', () => {
+  assert.equal(confidenceLevelFromPercent('99.9999'), 0.999999);
+  near(zCritical(0.999999), 4.891638, 1e-5);
+  for (const percent of ['99.99999', '99.99999999999999']) {
+    assert.throws(() => confidenceLevelFromPercent(percent), /99\.9999% or lower/);
+  }
+  assert.throws(() => zCritical(0.9999999), RangeError);
+});
+
+test('condition labels never print a failing count as the minimum itself', () => {
+  // A student who rounds 10/90 to 0.111 has np̂ = 9.99, which is under 10.
+  const low = proportionInterval({ proportion: 0.111, sampleSize: 90, confidenceLevel: 0.95 });
+  assert.equal(low.conditions[0].pass, false);
+  assert.equal(low.conditions[0].label, 'Successes np̂ = 9.99 ≥ 10');
+  const high = proportionInterval({ proportion: 0.889, sampleSize: 90, confidenceLevel: 0.95 });
+  assert.equal(high.conditions[1].pass, false);
+  assert.equal(high.conditions[1].label, 'Failures n(1 − p̂) = 9.99 ≥ 10');
+  // Floating-point noise in p̂ × n must not fail a count that is exactly at the minimum.
+  for (const [proportion, sampleSize] of [[0.9, 100], [0.1, 100], [0.29, 100], [0.95, 200], [0.07, 200]]) {
+    const result = proportionInterval({ proportion, sampleSize, confidenceLevel: 0.95 });
+    assert.ok(Number.isInteger(result.successes), `${proportion} × ${sampleSize} = ${result.successes}`);
+    assert.equal(result.successes + result.failures, sampleSize);
+  }
+  assert.equal(proportionInterval({ proportion: 0.9, sampleSize: 100, confidenceLevel: 0.95 }).conditions[1].pass, true);
+});
+
+test('a sample that is all successes or all failures is flagged as degenerate', () => {
+  for (const successes of [0, 20]) {
+    const result = proportionInterval({ successes, sampleSize: 20, confidenceLevel: 0.95 });
+    assert.equal(result.degenerate, true);
+    assert.equal(result.standardError, 0);
+    assert.deepEqual(intervalCurve(result), []);
+  }
+  assert.equal(proportionInterval({ successes: 12, sampleSize: 20, confidenceLevel: 0.95 }).degenerate, false);
+  assert.equal(meanInterval({ mean: 5, standardDeviation: 2, sampleSize: 10, confidenceLevel: 0.95, sigmaKnown: false }).degenerate, false);
+});

@@ -12,7 +12,15 @@ const RANDOM_SAMPLE = {
   pass: null,
 };
 
-const formatCount = (count) => String(Number(count.toFixed(1)));
+// p̂ × n is a count, so floating-point noise (0.29 × 100 = 28.999999999999996) is removed.
+const cleanCount = (count) => Number(count.toPrecision(12));
+
+// One decimal is enough, unless rounding would print a failing count as the minimum itself
+// ("9.99 ≥ 10" must not read "10 ≥ 10"); then it is cut to two decimals instead.
+function formatCount(count, minimum) {
+  const rounded = Number(count.toFixed(1));
+  return String(count < minimum && rounded >= minimum ? Math.floor(count * 100) / 100 : rounded);
+}
 
 function buildInterval(estimate, standardError, criticalValue) {
   const marginOfError = criticalValue * standardError;
@@ -42,8 +50,8 @@ export function proportionInterval({ successes, proportion, sampleSize, confiden
   }
 
   const interval = buildInterval(pHat, Math.sqrt(pHat * (1 - pHat) / n), zCritical(confidenceLevel));
-  const successCount = proportion !== undefined ? pHat * n : successes;
-  const failureCount = n - successCount;
+  const successCount = proportion !== undefined ? cleanCount(pHat * n) : successes;
+  const failureCount = cleanCount(n - successCount);
   return {
     ...interval,
     parameter: 'proportion',
@@ -55,15 +63,17 @@ export function proportionInterval({ successes, proportion, sampleSize, confiden
     failures: failureCount,
     // A proportion cannot leave 0 to 1, so the normal approximation is cut off there.
     clipped: interval.lower < 0 || interval.upper > 1,
+    // p̂ of exactly 0 or 1 gives a standard error of 0: the formula has no spread to work with.
+    degenerate: interval.standardError === 0,
     lower: Math.max(0, interval.lower),
     upper: Math.min(1, interval.upper),
     conditions: [
       {
-        label: `Successes np̂ = ${formatCount(successCount)} ≥ ${MIN_SUCCESSES_AND_FAILURES}`,
+        label: `Successes np̂ = ${formatCount(successCount, MIN_SUCCESSES_AND_FAILURES)} ≥ ${MIN_SUCCESSES_AND_FAILURES}`,
         pass: successCount >= MIN_SUCCESSES_AND_FAILURES,
       },
       {
-        label: `Failures n(1 − p̂) = ${formatCount(failureCount)} ≥ ${MIN_SUCCESSES_AND_FAILURES}`,
+        label: `Failures n(1 − p̂) = ${formatCount(failureCount, MIN_SUCCESSES_AND_FAILURES)} ≥ ${MIN_SUCCESSES_AND_FAILURES}`,
         pass: failureCount >= MIN_SUCCESSES_AND_FAILURES,
       },
       RANDOM_SAMPLE,
@@ -91,6 +101,7 @@ export function meanInterval({ mean, standardDeviation, sampleSize, confidenceLe
     sampleSize: n,
     standardDeviation: sd,
     clipped: false,
+    degenerate: false,
     conditions: [
       {
         label: n >= LARGE_SAMPLE

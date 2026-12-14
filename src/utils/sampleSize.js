@@ -11,8 +11,10 @@ const CURVE_POINTS = 60;
 
 // Always round up: rounding down would miss the margin of error. The tiny tolerance
 // stops floating-point noise (100.00000000000001) from adding a person who is not needed.
+// It is capped, so that for a huge sample it can never take away a whole person.
 export function roundUpSampleSize(rawSize) {
-  return Math.max(1, Math.ceil(rawSize * (1 - 1e-12)));
+  const tolerance = Math.min(1e-9, rawSize * 1e-12);
+  return Math.max(1, Math.ceil(rawSize - tolerance));
 }
 
 function solve({ parameter, spread, marginOfError, confidenceLevel }) {

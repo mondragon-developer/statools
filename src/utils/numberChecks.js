@@ -47,10 +47,16 @@ export function confidenceLevelFromPercent(text) {
   return requireConfidenceLevel(percent / 100);
 }
 
+// Past this level the tail area is too small for the critical value to be computed reliably.
+export const MAX_CONFIDENCE_LEVEL = 0.999999;
+
 // Confidence level as a fraction: 95% is 0.95.
 export function requireConfidenceLevel(confidenceLevel) {
   if (typeof confidenceLevel !== 'number' || !(confidenceLevel > 0 && confidenceLevel < 1)) {
     throw new InputError('Confidence level must be greater than 0% and less than 100% (commonly 90%, 95%, or 99%).', 'confidenceLevel');
+  }
+  if (confidenceLevel > MAX_CONFIDENCE_LEVEL) {
+    throw new InputError('Confidence level must be 99.9999% or lower (commonly 90%, 95%, or 99%).', 'confidenceLevel');
   }
   return confidenceLevel;
 }
