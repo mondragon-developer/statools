@@ -10,7 +10,8 @@ The October 1 security assessment is historical evidence, not a current certific
   treat a successful build as a security audit.
 - On a preview deployment, test every calculator with a published worked example
   and invalid/boundary inputs. Automated numeric coverage currently covers the
-  descriptive-statistics engine, not all nine calculators.
+  descriptive-statistics, Poisson, confidence-interval, and sample-size engines,
+  not all eleven calculators.
 - Test 390px mobile layout, desktop, keyboard-only use, zoom/reflow, a screen
   reader, quiz navigation, progress export/import, certificate printing, and PDFs.
   The accessibility page reports the incomplete manual audit.

@@ -12,6 +12,8 @@ import AccessibilityBanner from './components/ui/AccessibilityBanner';
 const StatisticsCalculator = lazy(() => import('./components/calculators/StatisticsCalculator'));
 const BinomialCalculator = lazy(() => import('./components/calculators/BinomialCalculator'));
 const PoissonCalculator = lazy(() => import('./components/calculators/PoissonCalculator'));
+const ConfidenceIntervalCalculator = lazy(() => import('./components/calculators/ConfidenceIntervalCalculator'));
+const SampleSizeCalculator = lazy(() => import('./components/calculators/SampleSizeCalculator'));
 const HypothesisTestCalculator = lazy(() => import('./components/calculators/HypothesisTestCalculator'));
 const TwoSampleCalculator = lazy(() => import('./components/calculators/TwoSampleCalculator'));
 const ProbabilityCalculator = lazy(() => import('./components/calculators/ProbabilityCalculator'));
@@ -56,6 +58,8 @@ function App() {
             <Route path="normal" element={<NormalDistributionCalculator />} />
             <Route path="binomial" element={<BinomialCalculator />} />
             <Route path="poisson" element={<PoissonCalculator />} />
+            <Route path="confidence-interval" element={<ConfidenceIntervalCalculator />} />
+            <Route path="sample-size" element={<SampleSizeCalculator />} />
             <Route path="hypothesis-test" element={<HypothesisTestCalculator />} />
             <Route path="two-sample" element={<TwoSampleCalculator />} />
             <Route path="correlation-regression" element={<CorrelationRegressionCalculator />} />
